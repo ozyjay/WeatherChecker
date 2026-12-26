@@ -3,6 +3,26 @@ import Testing
 @testable import WeatherCore
 
 struct CairnsTests {
+    @Test func liveXMLSelectsCairnsAeroAndAgesIndependently() throws {
+        let station = """
+        <product><amoc><identifier>IDQ60920</identifier></amoc><observations>
+          <station wmo-id="94288" bom-id="031222"><period time-utc="2025-01-01T01:59:00+00:00">
+            <level><element type="air_temperature">35</element></level>
+          </period></station>
+          <station wmo-id="94287" bom-id="031011"><period time-utc="2025-01-01T01:50:00+00:00">
+            <level><element type="air_temperature">28.3</element></level>
+          </period></station>
+        </observations></product>
+        """
+        let now = CairnsSample.reference
+        let observation = try #require(try CairnsObservationXML.parse(Data(station.utf8), at: now))
+        #expect(observation.celsius == 28 && observation.measured == now - 600)
+        #expect(observation.source == "IDQ60920")
+        let report = CairnsLive.report(at: now + 1200, forecast: nil, observation: observation)
+        #expect(report.observationStale && report.forecast == nil)
+        #expect(report.warningText == "Warnings unavailable")
+    }
+
     @Test func selectsCairnsByLocalDay() throws {
         let xml = try CairnsSample.data("CairnsForecastSample", extension: "xml")
         let now = CairnsSample.reference

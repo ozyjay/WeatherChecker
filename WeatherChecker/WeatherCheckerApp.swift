@@ -25,6 +25,9 @@ struct Dashboard: View {
     @State private var store = WeatherStore()
     @State private var now = Date.now
     @State private var cycle = 0
+    @State private var liveRequest: Date?
+    @State private var fetching = false
+    @State private var liveData: (Forecast?, Observation?) = (nil, nil)
 
     private let arguments = ProcessInfo.processInfo.arguments
     private var fast: Bool { arguments.contains("-fast") }
@@ -35,7 +38,10 @@ struct Dashboard: View {
 
     var body: some View {
         let town = sample.index.restore(townID)
-        let report = store.report(for: town, at: now)
+        let isCairns = town.id == CairnsSample.town.id
+        let live = isCairns && liveRequest != nil
+        let report = live ? CairnsLive.report(at: now, forecast: liveData.0, observation: liveData.1)
+                          : store.report(for: town, at: now)
         ZStack {
             Landscape().ignoresSafeArea()
             if session.screen == .picker {
@@ -45,8 +51,9 @@ struct Dashboard: View {
                 }
             } else {
                 WeatherView(report: report, now: now, ambient: session.screen == .ambient,
-                            offline: store.offline) {
-                    controls
+                            offline: store.offline,
+                            bomStatus: live ? (fetching ? "BOM · Fetching" : "Bureau of Meteorology") : nil) {
+                    controls(canFetch: isCairns)
                 }
             }
         }
@@ -56,6 +63,14 @@ struct Dashboard: View {
         }
         .onChange(of: focus) {
             if session.screen == .glance { session.interact() }
+        }
+        .task(id: liveRequest) {
+            guard liveRequest != nil else { return }
+            let result = await CairnsLive.fetch()
+            guard !Task.isCancelled else { return }
+            now = .now
+            liveData = result
+            fetching = false
         }
         .task(id: phase) {
             guard phase == .active else { return }
@@ -74,7 +89,7 @@ struct Dashboard: View {
         }
     }
 
-    @ViewBuilder private var controls: some View {
+    @ViewBuilder private func controls(canFetch: Bool) -> some View {
         if session.screen == .ambient {
             Button("Return to forecast") { session.interact() }
                 .focused($focus, equals: .resume)
@@ -94,14 +109,39 @@ struct Dashboard: View {
                 }
                 .focused($focus, equals: .ambient)
                 .accessibilityIdentifier("ambient")
+                if canFetch {
+                    Button(liveButtonTitle) {
+                        session.interact()
+                        guard !fetching, canRefresh else { return }
+                        fetching = true
+                        liveRequest = .now
+                    }
+                    .focused($focus, equals: .live)
+                    .accessibilityIdentifier("fetch-bom")
+                }
             }
             .onMoveCommand { direction in
                 session.interact()
-                if direction == .right { focus = .ambient }
-                if direction == .left { focus = .location }
+                if !canFetch {
+                    if direction == .right { focus = .ambient }
+                    if direction == .left { focus = .location }
+                }
             }
             .onPlayPauseCommand { session.show(.ambient) }
         }
+    }
+
+    private var canRefresh: Bool {
+        liveRequest.map { Date.now.timeIntervalSince($0) >= CairnsLive.refreshInterval } ?? true
+    }
+
+    private var liveButtonTitle: String {
+        if fetching { return "Fetching BOM weather" }
+        if let liveRequest, !canRefresh {
+            let remaining = CairnsLive.refreshInterval - now.timeIntervalSince(liveRequest)
+            return "Refresh in \(max(1, Int(ceil(remaining / 60)))) min"
+        }
+        return "Fetch BOM weather"
     }
 }
 

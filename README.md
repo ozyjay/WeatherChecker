@@ -1,6 +1,6 @@
 # Australian Weather for Apple TV
 
-A SwiftUI prototype for tvOS. **All weather values and warnings are synthetic.** The eleven sample locations span all eight states and territories. The app makes no network requests. Do not use the sample dashboard for weather or safety decisions.
+A SwiftUI weather prototype for tvOS. Eleven sample locations span all eight states and territories. Cairns also supports a direct, manual BOM refresh for personal use.
 
 ## Run the prototype
 
@@ -10,7 +10,7 @@ A SwiftUI prototype for tvOS. **All weather values and warnings are synthetic.**
 
 Run `swift test` from the repository root for the data and display logic. Use Product → Test in Xcode for simulator remote tests. See the [test and pilot log](docs/testing.md) for fixture scenarios and launch arguments.
 
-Select **Cairns, QLD** to try the personal-use pilot with synthetic Précis XML and Cairns Aero JSON. Both modes show “Warnings unavailable”. See the [BOM access review](docs/bom-access.md#cairns-personal-use-pilot).
+Select **Cairns, QLD**, then choose **Fetch BOM weather**. This replaces the sample dashboard with the available BOM forecast and Cairns Aero reading for the rest of the session. Fetch again after ten minutes to update it. Both modes show “Warnings unavailable”. See the [BOM access review](docs/bom-access.md#cairns-personal-use-pilot).
 
 ## First release
 
@@ -22,7 +22,7 @@ Radar, maps and gridded forecasts for arbitrary coordinates are outside the firs
 
 ## Data and architecture
 
-The planned live app uses only official Bureau of Meteorology (BOM) products. The [BOM access review](docs/bom-access.md) records candidate IDs, issue times, evidence and open reuse questions. Live ingestion and distribution are blocked pending confirmation.
+The planned live app uses only official Bureau of Meteorology (BOM) products. The [BOM access review](docs/bom-access.md) records candidate IDs, issue times, evidence and open reuse questions. The Cairns pilot uses manual reads from public FTP. Scheduled fetching and distribution are outside this pilot.
 
 | Need | Candidate BOM product | App behaviour |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ The planned live app uses only official Bureau of Meteorology (BOM) products. Th
 | Current conditions | Station observation products | Show the reporting station and observation time. If a suitable station isn't available, show observations as unavailable. |
 | Official warnings | Warning products with published areas | Match warnings to the selected location using the published areas, not the observation station. Distinguish an unavailable feed from no active warnings. |
 
-`Sources/WeatherCore` contains the shared Swift code used by the app and Swift package tests. `Sample.json` is an internal fixture format. A future backend may serve JSON if BOM permits it. The Cairns parsers read bundled synthetic XML and JSON. The prototype has no backend or live feed connection.
+`Sources/WeatherCore` contains the shared Swift code used by the app and Swift package tests. `Sample.json` is an internal fixture format. A future backend may serve JSON if BOM permits it. The Cairns parsers read bundled fixtures during sample mode and BOM XML during manual live refresh. The prototype has no backend.
 
 ## Milestones
 

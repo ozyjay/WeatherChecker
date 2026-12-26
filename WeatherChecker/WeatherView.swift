@@ -5,6 +5,7 @@ struct WeatherView<Controls: View>: View {
     let now: Date
     let ambient: Bool
     let offline: Bool
+    let bomStatus: String?
     @ViewBuilder let controls: () -> Controls
 
     private let gold = Color(red: 1, green: 0.79, blue: 0.41)
@@ -13,7 +14,8 @@ struct WeatherView<Controls: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             HStack(spacing: 20) {
-                Label(offline ? "Sample data · Offline" : "Sample data", systemImage: "flask.fill")
+                Label(bomStatus ?? (offline ? "Sample data · Offline" : "Sample data"),
+                      systemImage: bomStatus == nil ? "flask.fill" : "antenna.radiowaves.left.and.right")
                     .font(.system(size: 27, weight: .semibold))
                     .padding(.horizontal, 22).padding(.vertical, 12)
                     .background(.white.opacity(0.15), in: Capsule())

@@ -42,6 +42,8 @@ Sample ages are relative to each successful refresh. Forecasts apply to the town
 
 ## Verification log
 
+27 December 2026, live Cairns pilot. All 16 Swift package tests passed. The production fetcher parsed both official XML files on macOS. The tvOS 26.5 simulator passed the one-off live refresh check and the existing Cairns sample navigation check. The regular test suite uses fixtures. To repeat the live check, select Cairns and choose **Fetch BOM weather**. Check BOM attribution, the Cairns forecast, the Cairns Aero station and observation time, and “Warnings unavailable”. Physical Apple TV live fetching remains unverified.
+
 27 December 2026. All 15 Swift package tests passed. The Cairns UI test passed on the tvOS 26.5 simulator and verified Cairns Aero attribution and unavailable warnings in glance and ambient modes. The updated Cairns build has yet to be checked on physical Apple TV hardware.
 
 26 December 2026, Apple TV 4K (3rd generation) simulator at 1080p, tvOS 26.5.

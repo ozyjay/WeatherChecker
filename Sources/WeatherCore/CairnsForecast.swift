@@ -1,8 +1,8 @@
 import Foundation
 
 enum CairnsForecast {
-    static func parse(_ data: Data, at now: Date) throws -> Forecast? {
-        let document = Document()
+    static func parse(_ data: Data, at now: Date, areaCode: String? = nil) throws -> Forecast? {
+        let document = Document(areaCode: areaCode)
         let parser = XMLParser(data: data)
         parser.externalEntityResolvingPolicy = .never
         parser.delegate = document
@@ -32,7 +32,8 @@ enum CairnsForecast {
         guard !summary.isEmpty || high != nil || low != nil || rain != nil else { return nil }
         return Forecast(source: "IDQ11295", issued: issued, validDay: start,
                         summary: summary.isEmpty ? "Summary unavailable" : summary,
-                        symbol: "cloud.sun", high: high, low: low, rain: rain)
+                        symbol: areaCode == nil ? "cloud.sun" : "thermometer.medium",
+                        high: high, low: low, rain: rain)
     }
 
     private struct Day {
@@ -42,6 +43,7 @@ enum CairnsForecast {
 
     private final class Document: NSObject, XMLParserDelegate {
         private let areaPath = ["product", "forecast", "area"]
+        private let areaCode: String?
         private var path: [String] = []
         private var isCairns = false
         private var day: Day?
@@ -50,11 +52,14 @@ enum CairnsForecast {
         var metadata: [String: String] = [:]
         var days: [Day] = []
 
+        init(areaCode: String?) { self.areaCode = areaCode }
+
         func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?,
                     qualifiedName: String?, attributes: [String: String]) {
             path.append(name)
             if path == areaPath {
-                isCairns = attributes["type"] == "location" &&
+                isCairns = (areaCode == nil || attributes["aac"] == areaCode) &&
+                    attributes["type"] == "location" &&
                     attributes["description"]?.caseInsensitiveCompare("Cairns") == .orderedSame
             } else if isCairns && path == areaPath + ["forecast-period"],
                       let start = attributes["start-time-local"] {

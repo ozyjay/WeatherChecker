@@ -1,6 +1,6 @@
 # BOM access review
 
-Reviewed 26 December 2026. The prototype uses synthetic data only. The current pilot is for personal use on one Apple TV. No product is cleared for live use in this build.
+Reviewed 27 December 2026. The current pilot is for personal use on one Apple TV. Cairns supports a manual live refresh.
 
 ## Access and reuse
 
@@ -13,13 +13,15 @@ These conditions apply to each product below unless BOM specifies different term
 
 ## Cairns personal-use pilot
 
-| Data | Documented candidate | Pilot behaviour |
+| Data | Documented product | Pilot behaviour |
 | --- | --- | --- |
-| Town forecast | Queensland Précis XML, `IDQ11295.xml` via anonymous FTP. [Text forecasts guide](https://www.bom.gov.au/catalogue/Bureau_of_Meteorology_text_forecasts_user_guide.pdf) | Select Cairns by location type and exact name, then select the period for its local date. Confirm its published area code before enabling ingestion. |
-| Station observation | Cairns Aero, BOM station 031011, WMO 94287. The station page lists `/fwo/IDQ60801/IDQ60801.94287.json` under Other formats. [Observation product page](https://www.bom.gov.au/products/IDQ60801/IDQ60801.94287.shtml) · [72-hour observation guide](https://www.bom.gov.au/catalogue/72_hr_historical_obs.pdf) | Select the latest valid Cairns Aero temperature by UTC timestamp. The dashboard shows the station name and observation time. |
+| Town forecast | Queensland Précis XML, `ftp://ftp.bom.gov.au/anon/gen/fwo/IDQ11295.xml`. [Text forecasts guide](https://www.bom.gov.au/catalogue/Bureau_of_Meteorology_text_forecasts_user_guide.pdf) | Select Cairns (`QLD_PT006`) and match the period to its local date. Mark forecasts stale after eight hours, based on the longest routine issue gap plus a buffer. |
+| Station observation | Queensland ten-minute station XML, `ftp://ftp.bom.gov.au/anon/gen/fwo/IDQ60920.xml`. [Observations guide](https://www.bom.gov.au/catalogue/Observations-XML.pdf) | Read Cairns Aero (BOM 031011, WMO 94287). Show the station and observation time. Mark readings stale at 30 minutes. |
 | Warnings | Cairns coverage and freshness are unverified. | Both modes show “Warnings unavailable”. |
 
-The pilot uses synthetic fixtures and has no backend. Before enabling direct automated downloads, confirm the approved transport and polling cadence for each product, local retention and credit requirements. The station guide's half-hourly product description does not establish a permitted HTTP polling rate. The parsers have only been tested against fixtures.
+Personal downloading and use rely on BOM's published default terms for anonymous FTP. The app uses anonymous access with no API key and attributes live data to **Bureau of Meteorology** in both views. Product-specific credit wording beyond the default terms remains unverified. The app keeps only decoded display values in memory for the session, with the URL cache disabled. There is no scheduled polling, server, disk data cache or redistribution. Manual requests are limited to one per ten minutes per launch. This is an app limit, and BOM has not published a numeric polling allowance in the cited guide.
+
+The station HTTPS JSON path returned HTTP 403 during verification. Both public FTP XML products were reachable. FTP is unencrypted and Foundation's built-in loader is deprecated. This pilot relies on it while a supported secure BOM delivery path remains unconfirmed. [Apple networking guidance](https://developer.apple.com/documentation/technotes/tn3151-choosing-the-right-networking-api)
 
 ## Forecasts and observations
 

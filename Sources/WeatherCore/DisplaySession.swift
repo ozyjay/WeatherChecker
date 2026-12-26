@@ -2,7 +2,7 @@ import Foundation
 
 struct DisplaySession {
     enum Screen { case glance, picker, ambient }
-    enum Control: Hashable { case location, ambient, resume }
+    enum Control: Hashable { case location, ambient, live, resume }
 
     private(set) var screen = Screen.glance
     private(set) var focus = Control.location
