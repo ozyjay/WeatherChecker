@@ -228,10 +228,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 2Q67R6SSZJ;
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_KEY_CFBundleDisplayName = "Weather Checker";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.weather";
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = au.weatherchecker.WeatherChecker;
+				PRODUCT_BUNDLE_IDENTIFIER = net.crunchycodes.WeatherChecker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Debug;
@@ -240,10 +241,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 2Q67R6SSZJ;
+				DEVELOPMENT_TEAM = "";
+				INFOPLIST_KEY_CFBundleDisplayName = "Weather Checker";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.weather";
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = au.weatherchecker.WeatherChecker;
+				PRODUCT_BUNDLE_IDENTIFIER = net.crunchycodes.WeatherChecker;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Release;
