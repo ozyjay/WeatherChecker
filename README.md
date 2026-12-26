@@ -24,6 +24,4 @@ If the selected terms permit it, use a small backend to ingest the feeds and ser
 
 ## Milestones
 
-1. Build a tvOS prototype with labelled synthetic fixtures: location picker, glance view, ambient view and basic Siri Remote navigation.
-2. Record the exact BOM products and confirm authentication, polling, caching, attribution and whether the intended use is permitted. Confirm whether the app is for personal use or App Store distribution.
-3. Add ingestion and a nationwide forecast location index once access and terms are confirmed. Test stale observations, missing forecasts and unavailable warnings before connecting the TV app to live data.
+See the [MVP delivery plan](docs/mvp-plan.md) for the five milestones, completion criteria and blockers.
