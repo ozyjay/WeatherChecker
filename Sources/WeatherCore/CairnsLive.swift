@@ -1,11 +1,80 @@
 import Foundation
 
 enum CairnsLive {
+    enum Product: CaseIterable, Sendable {
+        case forecast, observation
+
+        func latestSlot(at now: Date) -> Date {
+            let calendar = CairnsSample.town.calendar
+            let day = calendar.startOfDay(for: now)
+            let minutes = Int(now.timeIntervalSince(day) / 60)
+            switch self {
+            case .forecast:
+                // Five minutes after the four routine Queensland Précis issues.
+                let slots = [195, 545, 915, 1265]
+                let offset = slots.last { $0 <= minutes } ?? (1265 - 1440)
+                return day + Double(offset * 60)
+            case .observation:
+                // Two minutes after each ten-minute issue, including across midnight.
+                let offset = ((minutes + 8) / 10) * 10 - 8
+                return day + Double(offset * 60)
+            }
+        }
+    }
+
+    struct DashboardData {
+        private var attempts: [Product: Date] = [:]
+        private var failures: Set<Product> = []
+        private var days: [Forecast] = []
+        private var observation: Observation?
+
+        mutating func begin(at now: Date) -> Set<Product> {
+            let due = Product.allCases.filter { product in
+                guard let last = attempts[product] else { return true }
+                return now.timeIntervalSince(last) >= 600 && product.latestSlot(at: now) > last
+            }
+            for product in due { attempts[product] = now }
+            return Set(due)
+        }
+
+        mutating func apply(_ result: Result, requested: Set<Product>) {
+            if requested.contains(.forecast) {
+                if let incoming = result.days, let first = incoming.first,
+                   first.issued >= (days.first?.issued ?? .distantPast) {
+                    days = incoming
+                    failures.remove(.forecast)
+                } else {
+                    failures.insert(.forecast)
+                }
+            }
+            if requested.contains(.observation) {
+                if let reading = result.observation,
+                   reading.measured >= (observation?.measured ?? .distantPast) {
+                    observation = reading
+                    failures.remove(.observation)
+                } else {
+                    failures.insert(.observation)
+                }
+            }
+        }
+
+        var hasFailure: Bool { !failures.isEmpty }
+
+        func report(at now: Date) -> Report {
+            let today = days.first { CairnsSample.town.calendar.isDate($0.validDay, inSameDayAs: now) }
+            return CairnsLive.report(at: now, forecast: today, observation: observation, failures: failures)
+        }
+    }
+
+    struct Result {
+        let days: [Forecast]?
+        let observation: Observation?
+    }
+
     private static let forecastURL = URL(string: "ftp://ftp.bom.gov.au/anon/gen/fwo/IDQ11295.xml")!
     private static let observationURL = URL(string: "ftp://ftp.bom.gov.au/anon/gen/fwo/IDQ60920.xml")!
-    static let refreshInterval: TimeInterval = 10 * 60
 
-    static func fetch() async -> (Forecast?, Observation?) {
+    static func fetch(_ requested: Set<Product>) async -> Result {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
@@ -14,32 +83,32 @@ enum CairnsLive {
         if #available(tvOS 18.4, macOS 15.4, *) { config.usesClassicLoadingMode = true }
         let session = URLSession(configuration: config)
         defer { session.finishTasksAndInvalidate() }
-        async let forecastData = download(forecastURL, using: session)
-        async let observationData = download(observationURL, using: session)
+        async let forecastData = download(requested.contains(.forecast) ? forecastURL : nil, using: session)
+        async let observationData = download(requested.contains(.observation) ? observationURL : nil, using: session)
         let (forecast, observation) = await (forecastData, observationData)
         let now = Date.now
-        return (
-            forecast.flatMap { try? CairnsForecast.parse($0, at: now, areaCode: "QLD_PT006") },
-            observation.flatMap { try? CairnsObservationXML.parse($0, at: now) }
+        return Result(
+            days: forecast.flatMap { try? CairnsForecast.parseDays($0, at: now, areaCode: "QLD_PT006") },
+            observation: observation.flatMap { try? CairnsObservationXML.parse($0, at: now) }
         )
     }
 
-    private static func download(_ url: URL, using session: URLSession) async -> Data? {
-        guard let (data, response) = try? await session.data(from: url),
+    private static func download(_ url: URL?, using session: URLSession) async -> Data? {
+        guard let url, let (data, response) = try? await session.data(from: url),
               response.url == url, !data.isEmpty, data.count <= 2_000_000
         else { return nil }
         return data
     }
 
-    static func report(at now: Date, forecast: Forecast?, observation: Observation?) -> Report {
+    static func report(at now: Date, forecast: Forecast?, observation: Observation?, failures: Set<Product> = []) -> Report {
         let today = forecast.flatMap {
             CairnsSample.town.calendar.isDate($0.validDay, inSameDayAs: now) && $0.issued <= now ? $0 : nil
         }
         let reading = observation.flatMap { $0.measured <= now ? $0 : nil }
         return Report(town: CairnsSample.town, forecast: today,
-                      forecastStale: today.map { now.timeIntervalSince($0.issued) >= 8 * 3600 } ?? false,
+                      forecastStale: today.map { failures.contains(.forecast) || now.timeIntervalSince($0.issued) >= 8 * 3600 } ?? false,
                       observation: reading,
-                      observationStale: reading.map { now.timeIntervalSince($0.measured) >= 30 * 60 } ?? false,
+                      observationStale: reading.map { failures.contains(.observation) || now.timeIntervalSince($0.measured) >= 30 * 60 } ?? false,
                       warnings: [], warningsVerified: false)
     }
 }

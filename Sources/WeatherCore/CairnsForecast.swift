@@ -2,6 +2,12 @@ import Foundation
 
 enum CairnsForecast {
     static func parse(_ data: Data, at now: Date, areaCode: String? = nil) throws -> Forecast? {
+        try parseDays(data, at: now, areaCode: areaCode).first {
+            CairnsSample.town.calendar.isDate($0.validDay, inSameDayAs: now)
+        }
+    }
+
+    static func parseDays(_ data: Data, at now: Date, areaCode: String?) throws -> [Forecast] {
         let document = Document(areaCode: areaCode)
         let parser = XMLParser(data: data)
         parser.externalEntityResolvingPolicy = .never
@@ -12,15 +18,18 @@ enum CairnsForecast {
               let issued = ISO8601DateFormatter().date(from: issue)
         else { throw SampleError.invalidData }
 
-        guard issued <= now else { return nil }
-        let calendar = CairnsSample.town.calendar
+        guard issued <= now else { return [] }
         let dates = ISO8601DateFormatter()
-        let matching = document.days.filter { day in
-            dates.date(from: day.start).map { calendar.isDate($0, inSameDayAs: now) } ?? false
+        let calendar = CairnsSample.town.calendar
+        var seen: Set<Date> = []
+        return try document.days.compactMap { day in
+            guard let start = dates.date(from: day.start) else { return nil }
+            guard seen.insert(calendar.startOfDay(for: start)).inserted else { throw SampleError.invalidData }
+            return forecast(for: day, issued: issued, start: start, sample: areaCode == nil)
         }
-        guard matching.count <= 1 else { throw SampleError.invalidData }
-        guard let day = matching.first, let start = dates.date(from: day.start) else { return nil }
+    }
 
+    private static func forecast(for day: Day, issued: Date, start: Date, sample: Bool) -> Forecast? {
         let summary = day.fields["precis"] ?? ""
         let high = day.fields["air_temperature_maximum"].flatMap(Int.init)
         let low = day.fields["air_temperature_minimum"].flatMap(Int.init)
@@ -32,7 +41,7 @@ enum CairnsForecast {
         guard !summary.isEmpty || high != nil || low != nil || rain != nil else { return nil }
         return Forecast(source: "IDQ11295", issued: issued, validDay: start,
                         summary: summary.isEmpty ? "Summary unavailable" : summary,
-                        symbol: areaCode == nil ? "cloud.sun" : "thermometer.medium",
+                        symbol: sample ? "cloud.sun" : "thermometer.medium",
                         high: high, low: low, rain: rain)
     }
 

@@ -42,6 +42,8 @@ Sample ages are relative to each successful refresh. Forecasts apply to the town
 
 ## Verification log
 
+27 December 2026, scheduled Cairns build. All 18 Swift package tests passed, including separate forecast and observation timing, skipped slots after simulated wake, local date rollover, and stale data through failure and recovery. The tvOS 26.5 simulator passed a one-off live start and pause check and the existing Cairns sample navigation check. The simulator check fetched both BOM products. Scheduled network recovery and sleep/wake on physical hardware remain pending.
+
 27 December 2026, live Cairns pilot. All 16 Swift package tests passed. The production fetcher parsed both official XML files on macOS. The tvOS 26.5 simulator passed the one-off live refresh check and the existing Cairns sample navigation check. The regular test suite uses fixtures. To repeat the live check, select Cairns and choose **Fetch BOM weather**. Check BOM attribution, the Cairns forecast, the Cairns Aero station and observation time, and “Warnings unavailable”. Physical Apple TV live fetching remains unverified.
 
 27 December 2026. All 15 Swift package tests passed. The Cairns UI test passed on the tvOS 26.5 simulator and verified Cairns Aero attribution and unavailable warnings in glance and ambient modes. The updated Cairns build has yet to be checked on physical Apple TV hardware.
@@ -54,7 +56,13 @@ Sample ages are relative to each successful refresh. Forecasts apply to the town
 
 ## Physical Apple TV pilot
 
-Record device model, tvOS version, build, date, tester and observed results. Repeat the live checks only after the access review and national coverage reconciliation pass. Use controlled samples to exercise warning states.
+The owner confirmed the earlier manual-fetch Cairns build works on their Apple TV. Repeat the lifecycle checks with the scheduled build. Select Cairns and choose **Start BOM updates**.
+
+1. Watch the station time across two ten-minute publication slots. Check that the dashboard can stay in ambient mode and that “Warnings unavailable” remains visible.
+2. Disconnect the Apple TV from Wi-Fi across an observation slot. Expect “Update unavailable” and a stale label beside the retained station reading. Reconnect before the next slot and check that a successful refresh clears the stale label.
+3. Put the Apple TV to sleep across a slot. Wake it and return to Cairns. Check that due data refreshes and that the Siri Remote works. The app uses only the latest due slot after wake.
+
+Record device model, tvOS version, build, date, tester and observed results. Use controlled samples to exercise warning states. Reconcile national coverage before the national pilot.
 
 | Check | Result |
 | --- | --- |

@@ -25,9 +25,10 @@ struct Dashboard: View {
     @State private var store = WeatherStore()
     @State private var now = Date.now
     @State private var cycle = 0
-    @State private var liveRequest: Date?
+    @State private var showingBOM = false
+    @State private var updatesEnabled = false
     @State private var fetching = false
-    @State private var liveData: (Forecast?, Observation?) = (nil, nil)
+    @State private var liveData = CairnsLive.DashboardData()
 
     private let arguments = ProcessInfo.processInfo.arguments
     private var fast: Bool { arguments.contains("-fast") }
@@ -39,8 +40,9 @@ struct Dashboard: View {
     var body: some View {
         let town = sample.index.restore(townID)
         let isCairns = town.id == CairnsSample.town.id
-        let live = isCairns && liveRequest != nil
-        let report = live ? CairnsLive.report(at: now, forecast: liveData.0, observation: liveData.1)
+        let live = isCairns && showingBOM
+        let activeUpdates = isCairns && updatesEnabled && phase == .active && session.screen != .picker
+        let report = live ? liveData.report(at: now)
                           : store.report(for: town, at: now)
         ZStack {
             Landscape().ignoresSafeArea()
@@ -52,7 +54,7 @@ struct Dashboard: View {
             } else {
                 WeatherView(report: report, now: now, ambient: session.screen == .ambient,
                             offline: store.offline,
-                            bomStatus: live ? (fetching ? "BOM · Fetching" : "Bureau of Meteorology") : nil) {
+                            bomStatus: live ? bomStatus : nil) {
                     controls(canFetch: isCairns)
                 }
             }
@@ -64,13 +66,21 @@ struct Dashboard: View {
         .onChange(of: focus) {
             if session.screen == .glance { session.interact() }
         }
-        .task(id: liveRequest) {
-            guard liveRequest != nil else { return }
-            let result = await CairnsLive.fetch()
-            guard !Task.isCancelled else { return }
-            now = .now
-            liveData = result
+        .task(id: activeUpdates) {
             fetching = false
+            guard activeUpdates else { return }
+            while !Task.isCancelled {
+                let requested = liveData.begin(at: .now)
+                if !requested.isEmpty {
+                    fetching = true
+                    let result = await CairnsLive.fetch(requested)
+                    guard !Task.isCancelled else { return }
+                    now = .now
+                    liveData.apply(result, requested: requested)
+                    fetching = false
+                }
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            }
         }
         .task(id: phase) {
             guard phase == .active else { return }
@@ -110,11 +120,10 @@ struct Dashboard: View {
                 .focused($focus, equals: .ambient)
                 .accessibilityIdentifier("ambient")
                 if canFetch {
-                    Button(liveButtonTitle) {
+                    Button(updatesEnabled ? "Pause BOM updates" : "Start BOM updates") {
                         session.interact()
-                        guard !fetching, canRefresh else { return }
-                        fetching = true
-                        liveRequest = .now
+                        showingBOM = true
+                        updatesEnabled.toggle()
                     }
                     .focused($focus, equals: .live)
                     .accessibilityIdentifier("fetch-bom")
@@ -131,17 +140,11 @@ struct Dashboard: View {
         }
     }
 
-    private var canRefresh: Bool {
-        liveRequest.map { Date.now.timeIntervalSince($0) >= CairnsLive.refreshInterval } ?? true
-    }
-
-    private var liveButtonTitle: String {
-        if fetching { return "Fetching BOM weather" }
-        if let liveRequest, !canRefresh {
-            let remaining = CairnsLive.refreshInterval - now.timeIntervalSince(liveRequest)
-            return "Refresh in \(max(1, Int(ceil(remaining / 60)))) min"
-        }
-        return "Fetch BOM weather"
+    private var bomStatus: String {
+        if !updatesEnabled { return "Bureau of Meteorology · Paused" }
+        if fetching { return "Bureau of Meteorology · Updating" }
+        if liveData.hasFailure { return "Bureau of Meteorology · Update unavailable" }
+        return "Bureau of Meteorology"
     }
 }
 

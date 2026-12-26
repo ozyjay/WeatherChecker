@@ -27,7 +27,7 @@ Start milestones 1 and 2 in parallel. Synthetic fixtures cover UI and parser dev
 
 ## 4. Connect the Apple TV app
 
-- **Status:** Cairns supports a direct manual refresh of BOM forecast and station XML with attribution. Live warnings, national integration and Apple TV hardware checks remain pending.
+- **Status:** Cairns supports opt-in foreground updates of BOM forecast and station XML on independent schedules. Live warnings, national integration and Apple TV hardware checks remain pending.
 - **Deliverables:** Connect the app to the approved data path. Show required BOM attribution, the reporting station and observation time, and the forecast for the selected town’s local date. Label stale and missing data. Show ‘no active warnings’ only when a fresh, complete warning update covers the location; otherwise show that warning status cannot be verified.
 - **Done when:** Test at least one location per state and territory on Apple TV, including locations in different time zones. Simulate a cold start offline, a feed outage after a successful refresh, and recovery. Verify that old data is not presented as current and unavailable warnings are not presented as an all-clear.
 - **Blockers:** Milestones 1 and 3.

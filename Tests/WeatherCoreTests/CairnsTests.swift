@@ -3,6 +3,38 @@ import Testing
 @testable import WeatherCore
 
 struct CairnsTests {
+    @Test func schedulesIndependentUpdatesAndSkipsMissedSlots() {
+        var dashboard = CairnsLive.DashboardData()
+        let noon = CairnsSample.reference
+        #expect(dashboard.begin(at: noon) == [.forecast, .observation])
+        #expect(dashboard.begin(at: noon + 599).isEmpty)
+        #expect(dashboard.begin(at: noon + 12 * 60) == [.observation])
+        let wake = noon + (3 * 60 + 15) * 60
+        #expect(dashboard.begin(at: wake) == [.forecast, .observation])
+        #expect(dashboard.begin(at: wake).isEmpty)
+        #expect(dashboard.begin(at: wake + 10 * 60) == [.observation])
+    }
+
+    @Test func keepsLastReadingThroughOutageAndUsesNextDaysForecast() throws {
+        let noon = CairnsSample.reference
+        let xml = try CairnsSample.data("CairnsForecastSample", extension: "xml")
+        let days = try CairnsForecast.parseDays(xml, at: noon, areaCode: nil)
+        var dashboard = CairnsLive.DashboardData()
+        let reading = Observation(source: "test", station: "Cairns Aero", measured: noon, celsius: 28)
+        dashboard.apply(.init(days: days, observation: reading), requested: [.forecast, .observation])
+        #expect(!dashboard.report(at: noon).observationStale)
+        dashboard.apply(.init(days: nil, observation: nil), requested: [.observation])
+        #expect(dashboard.hasFailure)
+        #expect(dashboard.report(at: noon + 600).observationStale)
+        #expect(!dashboard.report(at: noon + 600).forecastStale)
+        #expect(dashboard.report(at: noon + 600).observation?.celsius == 28)
+        #expect(dashboard.report(at: noon + 12 * 3600).forecast?.high == 33)
+        let recovery = Observation(source: "test", station: "Cairns Aero", measured: noon + 1200, celsius: 30)
+        dashboard.apply(.init(days: nil, observation: recovery), requested: [.observation])
+        #expect(!dashboard.hasFailure && !dashboard.report(at: noon + 1200).observationStale)
+        #expect(dashboard.report(at: noon + 1200).warningText == "Warnings unavailable")
+    }
+
     @Test func liveXMLSelectsCairnsAeroAndAgesIndependently() throws {
         let station = """
         <product><amoc><identifier>IDQ60920</identifier></amoc><observations>
