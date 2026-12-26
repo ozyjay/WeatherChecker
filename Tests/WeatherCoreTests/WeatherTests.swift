@@ -21,7 +21,7 @@ struct WeatherTests {
 
     @Test func catalogue() throws {
         let expected: [String: Set<String>] = [
-            "QLD": ["qld-brisbane", "qld-richmond"], "NSW": ["nsw-sydney", "nsw-richmond"],
+            "QLD": ["qld-brisbane", "qld-cairns", "qld-richmond"], "NSW": ["nsw-sydney", "nsw-richmond"],
             "ACT": ["act-canberra"], "TAS": ["tas-hobart"], "SA": ["sa-adelaide"],
             "NT": ["nt-darwin"], "WA": ["wa-perth"], "VIC": ["vic-melbourne"]
         ]

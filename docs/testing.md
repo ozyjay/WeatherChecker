@@ -19,10 +19,15 @@ Choose an installed simulator name if different. In Xcode, add optional argument
 | `-outage` | Succeed at launch, fail the second update and recover on the third. Combine with `-fast` for a short test. |
 | `-townID qld-brisbane` | Override the initial saved ID for a test run. Remove this argument for the persistence check. |
 
+## Cairns fixture pilot
+
+Select **Cairns, QLD** or launch with `-townID qld-cairns`. The bundled XML and JSON use invented values and fixed dates. The simulation shifts the parsed issue and observation ages to each refresh. The parser tests also exercise the original timestamps, including the local date changing before UTC.
+
 ## Synthetic cases
 
 | Location | Expected behaviour |
 | --- | --- |
+| Cairns, QLD | Cairns Aero observation, today’s forecast and “Warnings unavailable” in both modes. |
 | Brisbane, QLD | Active sample storm warning remains visible in both modes. |
 | Richmond, NSW and Richmond, QLD | Separate IDs, unavailable rain chance in NSW and 0% in QLD. |
 | Sydney, NSW | Stale station reading with station name and measurement time. |
@@ -36,6 +41,8 @@ Choose an installed simulator name if different. In Xcode, add optional argument
 Sample ages are relative to each successful refresh. Forecasts apply to the town's local calendar day and become stale after 12 hours. Observations become stale after 30 minutes. A failed refresh marks retained values stale immediately. An all-clear requires a complete, successful update covering every mapped area and less than five minutes old. Preserve known warnings until their expiry or replacement by a complete update for their area. Refresh on reactivation. These limits apply only to fixtures.
 
 ## Verification log
+
+27 December 2026. All 15 Swift package tests passed. The Cairns UI test passed on the tvOS 26.5 simulator and verified Cairns Aero attribution and unavailable warnings in glance and ambient modes. The updated Cairns build has yet to be checked on physical Apple TV hardware.
 
 26 December 2026, Apple TV 4K (3rd generation) simulator at 1080p, tvOS 26.5.
 

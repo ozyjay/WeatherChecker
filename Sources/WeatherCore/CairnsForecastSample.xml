@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic fixture. Values and area codes were invented for tests. -->
+<product>
+  <amoc>
+    <identifier>IDQ11295</identifier>
+    <issue-time-utc>2025-01-01T01:20:00Z</issue-time-utc>
+  </amoc>
+  <forecast>
+    <area aac="SAMPLE_OTHER" description="Cairns Coast" type="location">
+      <forecast-period start-time-local="2025-01-01T00:00:00+10:00">
+        <text type="precis">Sunny.</text>
+      </forecast-period>
+    </area>
+    <area aac="SAMPLE_CAIRNS" description="Cairns" type="location">
+      <forecast-period start-time-local="2025-01-01T00:00:00+10:00">
+        <element type="air_temperature_minimum" units="Celsius">24</element>
+        <element type="air_temperature_maximum" units="Celsius">32</element>
+        <text type="precis">Possible shower.</text>
+        <text type="probability_of_precipitation">40%</text>
+      </forecast-period>
+      <forecast-period start-time-local="2025-01-02T00:00:00+10:00">
+        <element type="air_temperature_maximum" units="Celsius">33</element>
+        <text type="precis">Mostly sunny.</text>
+        <text type="probability_of_precipitation">0%</text>
+      </forecast-period>
+    </area>
+  </forecast>
+</product>

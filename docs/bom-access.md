@@ -1,6 +1,6 @@
 # BOM access review
 
-Reviewed 26 December 2026. The prototype uses synthetic data only. Personal use and App Store distribution remain open options. No product is cleared for live use in this build.
+Reviewed 26 December 2026. The prototype uses synthetic data only. The current pilot is for personal use on one Apple TV. No product is cleared for live use in this build.
 
 ## Access and reuse
 
@@ -10,6 +10,16 @@ These conditions apply to each product below unless BOM specifies different term
 - Under [BOM's default terms](https://www.bom.gov.au/copyright/), personal or internal downloading, use and copying are allowed. Supplying material to others and commercial use require separate permission. No public API, public cache or redistribution via an app is approved. A free app would still need its proposed data delivery assessed.
 - The FTP guide asks clients to consider publication frequency. A numeric polling allowance, cache duration, permission to serve a private device via a backend, required credit wording and any product-specific exceptions remain unverified for all three families. FTP delete times describe server retention. Do not assume a Creative Commons licence or display the BOM logo.
 - For publication, seek [Registered User Services](https://reg.bom.gov.au/) terms covering the selected products, attribution, derived JSON, caching, redistribution and commercial status. The guides describe registered FTP and cloud SFTP. Account credentials, subscription scope, approved rates and costs remain unconfirmed. Keep credentials off the TV and out of Git.
+
+## Cairns personal-use pilot
+
+| Data | Documented candidate | Pilot behaviour |
+| --- | --- | --- |
+| Town forecast | Queensland Précis XML, `IDQ11295.xml` via anonymous FTP. [Text forecasts guide](https://www.bom.gov.au/catalogue/Bureau_of_Meteorology_text_forecasts_user_guide.pdf) | Select Cairns by location type and exact name, then select the period for its local date. Confirm its published area code before enabling ingestion. |
+| Station observation | Cairns Aero, BOM station 031011, WMO 94287. The station page lists `/fwo/IDQ60801/IDQ60801.94287.json` under Other formats. [Observation product page](https://www.bom.gov.au/products/IDQ60801/IDQ60801.94287.shtml) · [72-hour observation guide](https://www.bom.gov.au/catalogue/72_hr_historical_obs.pdf) | Select the latest valid Cairns Aero temperature by UTC timestamp. The dashboard shows the station name and observation time. |
+| Warnings | Cairns coverage and freshness are unverified. | Both modes show “Warnings unavailable”. |
+
+The pilot uses synthetic fixtures and has no backend. Before enabling direct automated downloads, confirm the approved transport and polling cadence for each product, local retention and credit requirements. The station guide's half-hourly product description does not establish a permitted HTTP polling rate. The parsers have only been tested against fixtures.
 
 ## Forecasts and observations
 

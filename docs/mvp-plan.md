@@ -13,10 +13,10 @@ Start milestones 1 and 2 in parallel. Synthetic fixtures cover UI and parser dev
 
 ## 2. Confirm BOM access and reuse
 
-- **Status:** [Candidate products and published terms reviewed](bom-access.md). Distribution choice, coverage and permitted delivery remain open.
+- **Status:** [Candidate products and published terms reviewed](bom-access.md). Personal use on one Apple TV is the current scope. Coverage and permitted delivery remain open.
 - **Deliverables:** Choose personal use or App Store distribution. For each forecast, observation and warning product, record the product ID, documented access method and authentication, geographic coverage, publication cadence, permitted polling and caching, required attribution, and terms for serving data to the app. Link to the evidence and record unresolved questions.
 - **Done when:** The selected products support national named-location forecasts and the intended observation and warning features, and the access and terms cover the proposed architecture and distribution path. If a required product or delivery method cannot be confirmed, keep that part synthetic and revisit the approach or scope; do not launch on an undocumented feed.
-- **Blockers:** Distribution choice, product coverage and terms still need confirmation.
+- **Blockers:** Product coverage and terms for direct personal use still need confirmation.
 
 ## 3. Build the national data pipeline
 
@@ -27,7 +27,7 @@ Start milestones 1 and 2 in parallel. Synthetic fixtures cover UI and parser dev
 
 ## 4. Connect the Apple TV app
 
-- **Status:** The app uses the local fixture pipeline. Live integration, attribution and real-device checks remain pending.
+- **Status:** The app uses the local fixture pipeline, including Cairns Précis XML and Cairns Aero JSON samples. Live integration, attribution and real-device checks remain pending.
 - **Deliverables:** Connect the app to the approved data path. Show required BOM attribution, the reporting station and observation time, and the forecast for the selected town’s local date. Label stale and missing data. Show ‘no active warnings’ only when a fresh, complete warning update covers the location; otherwise show that warning status cannot be verified.
 - **Done when:** Test at least one location per state and territory on Apple TV, including locations in different time zones. Simulate a cold start offline, a feed outage after a successful refresh, and recovery. Verify that old data is not presented as current and unavailable warnings are not presented as an all-clear.
 - **Blockers:** Milestones 1 and 3.

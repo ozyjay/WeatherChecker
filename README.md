@@ -1,6 +1,6 @@
 # Australian Weather for Apple TV
 
-A SwiftUI prototype for tvOS. **All weather, stations and warnings are synthetic.** The ten sample locations span all eight states and territories. The app makes no network requests. Do not use the sample dashboard for weather or safety decisions.
+A SwiftUI prototype for tvOS. **All weather values and warnings are synthetic.** The eleven sample locations span all eight states and territories. The app makes no network requests. Do not use the sample dashboard for weather or safety decisions.
 
 ## Run the prototype
 
@@ -9,6 +9,8 @@ A SwiftUI prototype for tvOS. **All weather, stations and warnings are synthetic
 3. Choose **Ambient**, press Play/Pause or leave the dashboard idle for a minute. Select, a directional press, Play/Pause or Back returns to the forecast. The app respects the system screen saver and sleep settings.
 
 Run `swift test` from the repository root for the data and display logic. Use Product → Test in Xcode for simulator remote tests. See the [test and pilot log](docs/testing.md) for fixture scenarios and launch arguments.
+
+Select **Cairns, QLD** to try the personal-use pilot with synthetic Précis XML and Cairns Aero JSON. Both modes show “Warnings unavailable”. See the [BOM access review](docs/bom-access.md#cairns-personal-use-pilot).
 
 ## First release
 
@@ -28,7 +30,7 @@ The planned live app uses only official Bureau of Meteorology (BOM) products. Th
 | Current conditions | Station observation products | Show the reporting station and observation time. If a suitable station isn't available, show observations as unavailable. |
 | Official warnings | Warning products with published areas | Match warnings to the selected location using the published areas, not the observation station. Distinguish an unavailable feed from no active warnings. |
 
-`Sources/WeatherCore` contains the shared Swift code used by the app and Swift package tests. `Sample.json` is an internal fixture format. A future backend may serve JSON if BOM permits it. There is no backend, registered account or live BOM parser in the prototype.
+`Sources/WeatherCore` contains the shared Swift code used by the app and Swift package tests. `Sample.json` is an internal fixture format. A future backend may serve JSON if BOM permits it. The Cairns parsers read bundled synthetic XML and JSON. The prototype has no backend or live feed connection.
 
 ## Milestones
 

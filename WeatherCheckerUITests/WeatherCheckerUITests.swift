@@ -111,4 +111,20 @@ final class WeatherCheckerUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["warnings"].label, "Warnings unavailable")
         capture("Offline")
     }
+
+    func testCairnsPilot() {
+        app.launchArguments = ["-townID", "qld-cairns"]
+        app.launch()
+        expectFocus(app.buttons["location"])
+        XCTAssertEqual(app.staticTexts["town"].label, "Cairns, QLD")
+        XCTAssertTrue(app.staticTexts["Cairns Aero station"].exists)
+        XCTAssertTrue(app.staticTexts["Possible shower."].exists)
+        XCTAssertEqual(app.staticTexts["warnings"].label, "Warnings unavailable")
+        remote.press(.right)
+        expectFocus(app.buttons["ambient"])
+        remote.press(.select)
+        expectFocus(app.buttons["resume"])
+        XCTAssertTrue(app.staticTexts["Cairns Aero station"].exists)
+        XCTAssertEqual(app.staticTexts["warnings"].label, "Warnings unavailable")
+    }
 }

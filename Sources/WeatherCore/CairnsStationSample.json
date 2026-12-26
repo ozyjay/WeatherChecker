@@ -1,0 +1,10 @@
+{
+  "description": "Synthetic fixture. Weather values and timestamps were invented for tests.",
+  "observations": {
+    "data": [
+      {"wmo": 94287, "aifstime_utc": "20250101013000", "air_temp": 26.2},
+      {"wmo": 94288, "aifstime_utc": "20250101015900", "air_temp": 35.8},
+      {"wmo": 94287, "aifstime_utc": "20250101015000", "air_temp": 28.3}
+    ]
+  }
+}
