@@ -1,0 +1,114 @@
+import XCTest
+
+@MainActor
+final class WeatherCheckerUITests: XCTestCase {
+    private let app = XCUIApplication()
+    private let remote = XCUIRemote.shared
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    private func expectFocus(_ element: XCUIElement, timeout: TimeInterval = 6) {
+        let focused = NSPredicate(format: "hasFocus == true")
+        let expectation = XCTNSPredicateExpectation(predicate: focused, object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: timeout), .completed)
+    }
+
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func testRemoteAndWarnings() {
+        app.launchArguments = ["-townID", "qld-brisbane"]
+        app.launch()
+        expectFocus(app.buttons["location"])
+        XCTAssertTrue(app.staticTexts["warnings"].label.contains("Severe thunderstorm"))
+        capture("Glance")
+        remote.press(.right)
+        expectFocus(app.buttons["ambient"])
+        remote.press(.select)
+        expectFocus(app.buttons["resume"])
+        XCTAssertTrue(app.staticTexts["warnings"].label.contains("Severe thunderstorm"))
+        capture("Ambient")
+        remote.press(.left)
+        expectFocus(app.buttons["location"])
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["sa-adelaide"].waitForExistence(timeout: 5))
+        capture("Picker")
+        remote.press(.menu)
+        expectFocus(app.buttons["location"])
+    }
+
+    func testSelectionSurvivesRelaunch() {
+        app.launch()
+        expectFocus(app.buttons["location"])
+        remote.press(.select)
+        XCTAssertTrue(app.buttons["sa-adelaide"].waitForExistence(timeout: 5))
+        if !app.buttons["sa-adelaide"].hasFocus { remote.press(.down) }
+        expectFocus(app.buttons["sa-adelaide"])
+        remote.press(.select)
+        expectFocus(app.buttons["location"])
+        XCTAssertEqual(app.staticTexts["town"].label, "Adelaide, SA")
+        app.terminate()
+        app.launch()
+        expectFocus(app.buttons["location"])
+        XCTAssertEqual(app.staticTexts["town"].label, "Adelaide, SA")
+    }
+
+    func testOutageAndRecovery() {
+        app.launchArguments = ["-fast", "-outage", "-townID", "qld-brisbane"]
+        app.launch()
+        let banner = app.staticTexts["warnings"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 6))
+        let stale = NSPredicate(format: "label CONTAINS 'Last known'")
+        let recovered = NSPredicate(format: "label == 'Severe thunderstorm warning'")
+        for condition in [stale, recovered] {
+            let wait = XCTNSPredicateExpectation(predicate: condition, object: banner)
+            XCTAssertEqual(XCTWaiter.wait(for: [wait], timeout: 14), .completed)
+            XCTAssertTrue(banner.label.contains("Severe thunderstorm"))
+        }
+    }
+
+    func testIdleAndSelect() {
+        app.launchArguments = ["-fast"]
+        app.launch()
+        expectFocus(app.buttons["resume"], timeout: 12)
+        remote.press(.select)
+        expectFocus(app.buttons["location"])
+    }
+
+    func testJurisdictions() {
+        let cases = [
+            ("qld-brisbane", "Brisbane, QLD", "Severe thunderstorm warning"),
+            ("nsw-sydney", "Sydney, NSW", "No active warnings"),
+            ("act-canberra", "Canberra, ACT", "No active warnings"),
+            ("vic-melbourne", "Melbourne, VIC", "Warnings unavailable"),
+            ("nt-darwin", "Darwin, NT", "Flood watch"),
+            ("sa-adelaide", "Adelaide, SA", "No active warnings"),
+            ("tas-hobart", "Hobart, TAS", "No active warnings"),
+            ("wa-perth", "Perth, WA", "No active warnings")
+        ]
+        for (id, label, warnings) in cases {
+            app.launchArguments = ["-townID", id]
+            app.launch()
+            expectFocus(app.buttons["location"])
+            XCTAssertEqual(app.staticTexts["town"].label, label)
+            XCTAssertEqual(app.staticTexts["warnings"].label, warnings)
+            capture(id)
+        }
+    }
+
+    func testColdStartOffline() {
+        app.launchArguments = ["-offline", "-townID", "wa-perth"]
+        app.launch()
+        expectFocus(app.buttons["location"])
+        XCTAssertTrue(app.staticTexts["Observation unavailable"].exists)
+        XCTAssertTrue(app.staticTexts["Forecast unavailable"].exists)
+        XCTAssertEqual(app.staticTexts["warnings"].label, "Warnings unavailable")
+        capture("Offline")
+    }
+}

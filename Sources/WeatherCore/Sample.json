@@ -1,0 +1,52 @@
+{
+  "towns": [
+    {"id": "qld-brisbane", "name": "Brisbane", "state": "QLD", "zone": "Australia/Brisbane", "stationID": "river-01", "areas": ["river"]},
+    {"id": "nsw-sydney", "name": "Sydney", "state": "NSW", "zone": "Australia/Sydney", "stationID": "harbour-01", "areas": ["harbour"]},
+    {"id": "act-canberra", "name": "Canberra", "state": "ACT", "zone": "Australia/Sydney", "stationID": null, "areas": ["capital"]},
+    {"id": "vic-melbourne", "name": "Melbourne", "state": "VIC", "zone": "Australia/Melbourne", "stationID": "bay-01", "areas": ["bay"]},
+    {"id": "sa-adelaide", "name": "Adelaide", "state": "SA", "zone": "Australia/Adelaide", "stationID": "plains-01", "areas": ["plains"]},
+    {"id": "tas-hobart", "name": "Hobart", "state": "TAS", "zone": "Australia/Hobart", "stationID": "south-01", "areas": ["south"]},
+    {"id": "wa-perth", "name": "Perth", "state": "WA", "zone": "Australia/Perth", "stationID": "west-01", "areas": ["west"]},
+    {"id": "nt-darwin", "name": "Darwin", "state": "NT", "zone": "Australia/Darwin", "stationID": "north-01", "areas": ["north"]},
+    {"id": "nsw-richmond", "name": "Richmond", "state": "NSW", "zone": "Australia/Sydney", "stationID": "valley-01", "areas": ["valley"]},
+    {"id": "qld-richmond", "name": "Richmond", "state": "QLD", "zone": "Australia/Brisbane", "stationID": "inland-01", "areas": ["inland"]}
+  ],
+  "days": {
+    "qld-brisbane": {"summary": "Partly cloudy", "symbol": "cloud.sun.fill", "high": 29, "low": 19, "rain": 30, "ageMinutes": 40},
+    "nsw-sydney": {"summary": "Showers", "symbol": "cloud.rain.fill", "high": 23, "low": 16, "rain": 80, "ageMinutes": 40},
+    "act-canberra": {"summary": "Sunny", "symbol": "sun.max.fill", "high": 19, "low": 6, "rain": 0, "ageMinutes": 40},
+    "vic-melbourne": {"summary": "Cloudy", "symbol": "cloud.fill", "high": 20, "low": 12, "rain": 40, "ageMinutes": 40},
+    "sa-adelaide": {"summary": "Sunny", "symbol": "sun.max.fill", "high": 27, "low": 13, "rain": 5, "ageMinutes": 800},
+    "wa-perth": {"summary": "Mostly sunny", "symbol": "sun.max.fill", "high": 32, "low": 18, "rain": 0, "ageMinutes": 40},
+    "nt-darwin": {"summary": "Thunderstorms", "symbol": "cloud.bolt.rain.fill", "high": 33, "low": 26, "rain": 75, "ageMinutes": 40},
+    "nsw-richmond": {"summary": "Cloudy", "symbol": "cloud.fill", "high": 23, "low": 15, "rain": null, "ageMinutes": 40},
+    "qld-richmond": {"summary": "Sunny", "symbol": "sun.max.fill", "high": 36, "low": 21, "rain": 0, "ageMinutes": 40}
+  },
+  "readings": {
+    "river-01": {"station": "City Gardens", "celsius": 26, "ageMinutes": 6},
+    "harbour-01": {"station": "Harbour East", "celsius": 22, "ageMinutes": 52},
+    "bay-01": {"station": "South Pier", "celsius": 18, "ageMinutes": 5},
+    "plains-01": {"station": "West Park", "celsius": 24, "ageMinutes": 10},
+    "south-01": {"station": "Waterfront", "celsius": 14, "ageMinutes": 5},
+    "west-01": {"station": "Hilltop", "celsius": 28, "ageMinutes": 9},
+    "north-01": {"station": "Coastal Point", "celsius": 31, "ageMinutes": 8},
+    "valley-01": {"station": "College Fields", "celsius": 21, "ageMinutes": 6},
+    "inland-01": {"station": "Western Plains", "celsius": 33, "ageMinutes": 5}
+  },
+  "coverage": [
+    "river",
+    "harbour",
+    "capital",
+    "plains",
+    "south",
+    "west",
+    "north",
+    "valley",
+    "inland"
+  ],
+  "complete": true,
+  "alerts": [
+    {"id": "sample-storm", "area": "river", "title": "Severe thunderstorm warning", "minutesRemaining": 30},
+    {"id": "sample-flood", "area": "north", "title": "Flood watch", "minutesRemaining": 20}
+  ]
+}

@@ -1,0 +1,60 @@
+# Prototype checks and pilot log
+
+## Reproduce the checks
+
+Run `swift test` for the Swift package. The app target includes the same sources and sample file. Run the WeatherChecker scheme's UI tests on a dedicated Apple TV simulator. They change the simulator's saved sample town and attach screenshots to the Xcode test report.
+
+```sh
+xcodebuild -project WeatherChecker.xcodeproj -scheme WeatherChecker \
+  -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation) (at 1080p)' \
+  -parallel-testing-enabled NO test
+```
+
+Choose an installed simulator name if different. In Xcode, add optional arguments under Edit Scheme → Run → Arguments.
+
+| Argument | Effect |
+| --- | --- |
+| `-fast` | Enter ambient after 5 seconds and refresh every 10 seconds. Normally both intervals are 60 seconds. |
+| `-offline` | Simulate a cold start without weather. The local picker remains available. |
+| `-outage` | Succeed at launch, fail the second update and recover on the third. Combine with `-fast` for a short test. |
+| `-townID qld-brisbane` | Override the initial saved ID for a test run. Remove this argument for the persistence check. |
+
+## Synthetic cases
+
+| Location | Expected behaviour |
+| --- | --- |
+| Brisbane, QLD | Active sample storm warning remains visible in both modes. |
+| Richmond, NSW and Richmond, QLD | Separate IDs, unavailable rain chance in NSW and 0% in QLD. |
+| Sydney, NSW | Stale station reading with station name and measurement time. |
+| Canberra, ACT | No observation, valid 0% rain chance. |
+| Darwin, NT | Flood watch and local half-hour time zone. |
+| Melbourne, VIC | No warning coverage. Show “Warnings unavailable”. |
+| Adelaide, SA | Stale forecast. |
+| Hobart, TAS | Forecast unavailable, station reading still visible. |
+| Perth, WA | Complete warning coverage and no active warnings. |
+
+Sample ages are relative to each successful refresh. Forecasts apply to the town's local calendar day and become stale after 12 hours. Observations become stale after 30 minutes. A failed refresh marks retained values stale immediately. An all-clear requires a complete, successful update covering every mapped area and less than five minutes old. Preserve known warnings until their expiry or replacement by a complete update for their area. Refresh on reactivation. These limits apply only to fixtures.
+
+## Verification log
+
+26 December 2026, Apple TV 4K (3rd generation) simulator at 1080p, tvOS 26.5.
+
+- All 11 Swift package tests passed. They cover IDs by jurisdiction, search, local midnight, malformed data, stale readings, warning coverage and expiry, outages, recovery and display transitions.
+- Simulator checks passed for a cold start offline, town and warning labels for all eight jurisdictions, remote navigation, automatic ambient entry, warning visibility, focus restoration, saved town after relaunch and two scheduled updates with an outage and recovery.
+- The unsigned Release build for the generic tvOS device destination compiled. No signing, installation on physical hardware or distribution was tested.
+
+## Physical Apple TV pilot
+
+Record device model, tvOS version, build, date, tester and observed results. Repeat the live checks only after the access review and national coverage reconciliation pass. Use controlled samples to exercise warning states.
+
+| Check | Result |
+| --- | --- |
+| Search for both Richmond entries, select each with the Siri Remote and check persistence across relaunch. | Pending |
+| Check each jurisdiction above, local dates, station attribution, time zones and readability from the couch. | Pending |
+| Leave idle, confirm ambient entry, check warning visibility and return with each supported remote action. Verify focus. | Pending |
+| Observe at least two scheduled refreshes. Check cached readings and warning status during failure and recovery. | Pending |
+| Start offline and verify all three unavailable states. | Pending |
+| Allow the screen saver and a sleep/wake cycle. Confirm fresh data, warnings and usable focus on return. | Pending |
+| Verify approved product coverage, live failures, attribution and distribution terms. | Pending |
+
+Record and resolve any data accuracy, warning visibility or navigation failures before release.

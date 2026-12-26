@@ -1,6 +1,14 @@
 # Australian Weather for Apple TV
 
-A SwiftUI app for tvOS that shows official Bureau of Meteorology (BOM) weather for named locations across Australia. This repository is at the planning stage; live feeds and their reuse terms have not been verified.
+A SwiftUI prototype for tvOS. **All weather, stations and warnings are synthetic.** The ten sample locations span all eight states and territories. The app makes no network requests. Do not use the sample dashboard for weather or safety decisions.
+
+## Run the prototype
+
+1. Open `WeatherChecker.xcodeproj` with Xcode 16 or later. Select the **WeatherChecker** scheme and an Apple TV simulator with tvOS 17 or later. For a paired Apple TV, configure your development team and a unique bundle identifier.
+2. Choose Product → Run. Use **Change location** to search by name or state abbreviation. Try Richmond in NSW and QLD. Select a town to save it on this device, or press Back to cancel.
+3. Choose **Ambient**, press Play/Pause or leave the dashboard idle for a minute. Select, a directional press, Play/Pause or Back returns to the forecast. The app respects the system screen saver and sleep settings.
+
+Run `swift test` from the repository root for the data and display logic. Use Product → Test in Xcode for simulator remote tests. See the [test and pilot log](docs/testing.md) for fixture scenarios and launch arguments.
 
 ## First release
 
@@ -12,15 +20,15 @@ Radar, maps and gridded forecasts for arbitrary coordinates are outside the firs
 
 ## Data and architecture
 
-Start with the [BOM data feed catalogue](https://www.bom.gov.au/catalogue/data-feeds.shtml) and [BOM copyright and usage terms](https://www.bom.gov.au/copyright/). Confirm the exact products and access arrangements before wiring up live ingestion. A feed that needs no API key may still restrict automated downloads, caching or redistribution.
+The planned live app uses only official Bureau of Meteorology (BOM) products. The [BOM access review](docs/bom-access.md) records candidate IDs, issue times, evidence and open reuse questions. Live ingestion and distribution are blocked pending confirmation.
 
 | Need | Candidate BOM product | App behaviour |
 | --- | --- | --- |
-| Named-location forecasts | State and territory XML location forecast products | Build a national location index from published locations. |
+| Named-location forecasts | Précis XML packages | Build a national location index from published locations. |
 | Current conditions | Station observation products | Show the reporting station and observation time. If a suitable station isn't available, show observations as unavailable. |
 | Official warnings | Warning products with published areas | Match warnings to the selected location using the published areas, not the observation station. Distinguish an unavailable feed from no active warnings. |
 
-If the selected terms permit it, use a small backend to ingest the feeds and serve a consistent JSON response to the app. Keep timestamps and source identifiers available for attribution and freshness checks. On the TV, label stale values rather than silently presenting them as current.
+`Sources/WeatherCore` contains the shared Swift code used by the app and Swift package tests. `Sample.json` is an internal fixture format. A future backend may serve JSON if BOM permits it. There is no backend, registered account or live BOM parser in the prototype.
 
 ## Milestones
 
