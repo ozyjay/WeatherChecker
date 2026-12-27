@@ -91,6 +91,30 @@ struct CairnsTests {
         #expect(dashboard.report(at: noon + 140 * 60).forecast?.issued == noon + 130 * 60)
     }
 
+    @Test func maintainsScheduleAcrossSevenDaysWithOvernightGapsAndRepeatedFailures() {
+        let start = CairnsSample.reference
+        var dashboard = CairnsLive.DashboardData()
+        for day in 0..<7 {
+            let wake = start + Double(day * 24 * 3600)
+            #expect(dashboard.begin(at: wake, connected: false).isEmpty)
+            #expect(dashboard.begin(at: wake) == [.forecast, .observation])
+            dashboard.apply(success(at: wake))
+
+            for slot in 1...6 {
+                let now = wake + Double(slot * 600)
+                #expect(dashboard.begin(at: now - 1).isEmpty)
+                #expect(dashboard.begin(at: now) == [.observation])
+                let recovered = slot >= 4
+                dashboard.apply(.init(days: nil, observation: recovered ? success(at: now).observation : nil))
+                let report = dashboard.report(at: now)
+                #expect(report.forecast?.issued == wake && !report.forecastStale)
+                #expect(report.observation?.measured == (recovered ? now : wake))
+                #expect(report.observationStale == !recovered)
+                #expect(dashboard.hasFailure == !recovered)
+            }
+        }
+    }
+
     @Test func newIssueTakesPriorityOverBackoffAndSuccessResetsRetries() {
         let slot = CairnsSample.reference + 195 * 60 // 15:15 AEST
         var dashboard = CairnsLive.DashboardData()

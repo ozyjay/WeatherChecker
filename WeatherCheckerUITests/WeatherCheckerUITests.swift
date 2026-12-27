@@ -132,6 +132,56 @@ final class WeatherCheckerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Possible shower."].exists)
         XCTAssertEqual(app.staticTexts["warnings"].label, "Warnings unavailable")
         XCTAssertEqual(app.buttons["fetch-bom"].label, "Pause BOM updates")
+        if app.buttons["location"].hasFocus { remote.press(.right) }
+        if app.buttons["ambient"].hasFocus { remote.press(.right) }
+        expectFocus(app.buttons["fetch-bom"])
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Sample data · Paused"].waitForExistence(timeout: 4))
+        remote.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        app.activate()
+        XCTAssertTrue(app.staticTexts["Sample data · Paused"].waitForExistence(timeout: 4))
+        XCTAssertEqual(app.buttons["fetch-bom"].label, "Start BOM updates")
+    }
+
+    func testCairnsRetriesFailedObservationAutomatically() {
+        app.launchArguments = ["-townID", "qld-cairns", "-simulateReconnect", "-simulateRetry"]
+        app.launch()
+        expectFocus(app.buttons["location"])
+        remote.press(.right)
+        expectFocus(app.buttons["ambient"])
+        remote.press(.right)
+        expectFocus(app.buttons["fetch-bom"])
+        remote.press(.select)
+        let ready = app.staticTexts["Sample data"]
+        let retry = app.staticTexts["Sample data · Will retry automatically"]
+        let stale = app.staticTexts["Stale"]
+        XCTAssertTrue(ready.waitForExistence(timeout: 9))
+        XCTAssertTrue(retry.waitForExistence(timeout: 9))
+        XCTAssertTrue(stale.exists)
+        XCTAssertTrue(app.staticTexts["Cairns Aero station"].exists)
+        XCTAssertTrue(app.staticTexts["Possible shower."].exists)
+        XCTAssertTrue(ready.waitForExistence(timeout: 9))
+        XCTAssertFalse(stale.exists)
+        XCTAssertEqual(app.staticTexts["warnings"].label, "Warnings unavailable")
+    }
+
+    func testCairnsLiveBOMSmokeCheck() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["WEATHERCHECKER_LIVE_BOM"] == "1",
+                          "Live BOM checks require an explicit opt-in.")
+        app.launchArguments = ["-townID", "qld-cairns"]
+        app.launch()
+        defer { app.terminate() }
+        expectFocus(app.buttons["location"])
+        remote.press(.right)
+        expectFocus(app.buttons["ambient"])
+        remote.press(.right)
+        expectFocus(app.buttons["fetch-bom"])
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Cairns Aero station"].waitForExistence(timeout: 22))
+        XCTAssertTrue(app.staticTexts["Bureau of Meteorology"].exists)
+        XCTAssertFalse(app.staticTexts["Forecast unavailable"].exists)
+        XCTAssertEqual(app.staticTexts["warnings"].label, "Warnings unavailable")
     }
 
     func testCairnsPilot() {

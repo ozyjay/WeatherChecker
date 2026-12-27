@@ -30,10 +30,12 @@ struct Dashboard: View {
     @State private var updatesEnabled = false
     @State private var networkAvailable: Bool?
     @State private var liveData = CairnsLive.DashboardData()
+    @State private var simulatedAttempts = 0
 
     private let arguments = ProcessInfo.processInfo.arguments
     private var fast: Bool { arguments.contains("-fast") }
     private var simulateReconnect: Bool { arguments.contains("-simulateReconnect") }
+    private var simulateRetry: Bool { simulateReconnect && arguments.contains("-simulateRetry") }
     private var simulation: Simulation {
         if arguments.contains("-offline") { return .offline }
         return arguments.contains("-outage") ? .outage : .standard
@@ -88,12 +90,14 @@ struct Dashboard: View {
             liveData.interrupt()
             guard activeUpdates, let networkAvailable else { return }
             while !Task.isCancelled {
-                let requested = liveData.begin(at: .now, connected: networkAvailable)
+                let scheduleTime = Date.now + (simulateRetry ? Double(min(simulatedAttempts, 2)) * 600 : 0)
+                let requested = liveData.begin(at: scheduleTime, connected: networkAvailable)
                 if !requested.isEmpty {
                     let result = await fetchUpdates(requested)
                     guard !Task.isCancelled else { return }
                     now = .now
                     liveData.apply(result)
+                    if simulateRetry { simulatedAttempts += 1 }
                 }
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
             }
@@ -160,7 +164,8 @@ struct Dashboard: View {
         guard simulateReconnect else { return await CairnsLive.fetch(requested) }
         let now = Date.now
         let day = sample.forecasts(at: now)[CairnsSample.town.id]
-        return .init(days: day.map { [$0] }, observation: sample.observations(at: now)[CairnsStation.id])
+        let reading = simulateRetry && simulatedAttempts == 1 ? nil : sample.observations(at: now)[CairnsStation.id]
+        return .init(days: day.map { [$0] }, observation: reading)
     }
 
     private var bomStatus: String {
