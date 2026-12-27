@@ -112,6 +112,28 @@ final class WeatherCheckerUITests: XCTestCase {
         capture("Offline")
     }
 
+    func testCairnsReconnectsAfterReturningToForeground() {
+        app.launchArguments = ["-townID", "qld-cairns", "-simulateReconnect"]
+        app.launch()
+        expectFocus(app.buttons["location"])
+        remote.press(.right)
+        expectFocus(app.buttons["ambient"])
+        remote.press(.right)
+        expectFocus(app.buttons["fetch-bom"])
+        remote.press(.select)
+        let waiting = app.staticTexts["Sample data · Waiting for network"]
+        XCTAssertTrue(waiting.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Observation unavailable"].exists)
+        remote.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        app.activate()
+        XCTAssertTrue(waiting.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Cairns Aero station"].waitForExistence(timeout: 9))
+        XCTAssertTrue(app.staticTexts["Possible shower."].exists)
+        XCTAssertEqual(app.staticTexts["warnings"].label, "Warnings unavailable")
+        XCTAssertEqual(app.buttons["fetch-bom"].label, "Pause BOM updates")
+    }
+
     func testCairnsPilot() {
         app.launchArguments = ["-townID", "qld-cairns"]
         app.launch()

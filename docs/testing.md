@@ -15,6 +15,7 @@ Choose an installed simulator name if different. In Xcode, add optional argument
 | Argument | Effect |
 | --- | --- |
 | `-fast` | Enter ambient after 5 seconds and refresh every 10 seconds. Normally both intervals are 60 seconds. |
+| `-simulateReconnect` | In Cairns, select **Start BOM updates**. Simulate five seconds offline each time updates become active, then supply labelled sample data without contacting BOM. |
 | `-offline` | Simulate a cold start without weather. The local picker remains available. |
 | `-outage` | Succeed at launch, fail the second update and recover on the third. Combine with `-fast` for a short test. |
 | `-townID qld-brisbane` | Override the initial saved ID for a test run. Remove this argument for the persistence check. |
@@ -42,6 +43,8 @@ Sample ages are relative to each successful refresh. Forecasts apply to the town
 
 ## Verification log
 
+27 December 2026, Cairns recovery build. All 23 Swift package tests passed, including a simulated overnight gap, offline wake, interrupted downloads, independent retries and stale readings. All eight UI tests passed on the Apple TV 4K (3rd generation) simulator at 1080p with tvOS 26.5. The new test sent the app to the background and brought it back, then verified that sample updates resumed after a simulated network delay without another button press. These checks used fixtures. Live BOM retrieval, real network changes and physical sleep/wake remain unverified on this build.
+
 27 December 2026, scheduled Cairns build. All 18 Swift package tests passed, including separate forecast and observation timing, skipped slots after simulated wake, local date rollover, and stale data through failure and recovery. The tvOS 26.5 simulator passed a one-off live start and pause check and the existing Cairns sample navigation check. The simulator check fetched both BOM products. Scheduled network recovery and sleep/wake on physical hardware remain pending.
 
 27 December 2026, live Cairns pilot. All 16 Swift package tests passed. The production fetcher parsed both official XML files on macOS. The tvOS 26.5 simulator passed the one-off live refresh check and the existing Cairns sample navigation check. The regular test suite uses fixtures. To repeat the live check, select Cairns and choose **Fetch BOM weather**. Check BOM attribution, the Cairns forecast, the Cairns Aero station and observation time, and “Warnings unavailable”. Physical Apple TV live fetching remains unverified.
@@ -56,11 +59,14 @@ Sample ages are relative to each successful refresh. Forecasts apply to the town
 
 ## Physical Apple TV pilot
 
-The owner confirmed the earlier manual-fetch Cairns build works on their Apple TV. Repeat the lifecycle checks with the scheduled build. Select Cairns and choose **Start BOM updates**.
+The owner confirmed the earlier manual-fetch Cairns build worked. On the scheduled build, the app was still running the next morning and reported updates unavailable. Closing the app, reopening it and starting BOM updates restored the data. Which feed failed, the network state and the exact sleep sequence are unknown.
+
+Repeat the following on the recovery build with no simulation arguments. Select Cairns and choose **Start BOM updates**.
 
 1. Watch the station time across two ten-minute publication slots. Check that the dashboard can stay in ambient mode and that “Warnings unavailable” remains visible.
-2. Disconnect the Apple TV from Wi-Fi across an observation slot. Expect “Update unavailable” and a stale label beside the retained station reading. Reconnect before the next slot and check that a successful refresh clears the stale label.
-3. Put the Apple TV to sleep across a slot. Wake it and return to Cairns. Check that due data refreshes and that the Siri Remote works. The app uses only the latest due slot after wake.
+2. Disconnect the Apple TV from Wi-Fi across an observation slot. Expect “Waiting for network” and a stale label beside the retained station reading when due. Reconnect and check that the missed update runs without restarting or toggling updates. If an actual download failed, expect “Will retry automatically” until the [retry is due](bom-access.md#cairns-personal-use-pilot).
+3. Leave updates enabled overnight. Wake the Apple TV and return to Cairns. Check the local date, forecast, station time, warnings banner and Siri Remote focus. Confirm that the latest due data refreshes without restarting. Record whether the app resumed or tvOS relaunched it. A new session requires opting in again.
+4. Pause updates, sleep and wake the TV. Confirm that the dashboard stays paused.
 
 Record device model, tvOS version, build, date, tester and observed results. Use controlled samples to exercise warning states. Reconcile national coverage before the national pilot.
 

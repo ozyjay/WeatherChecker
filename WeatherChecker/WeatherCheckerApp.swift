@@ -1,3 +1,4 @@
+import Network
 import SwiftUI
 
 @main
@@ -27,11 +28,12 @@ struct Dashboard: View {
     @State private var cycle = 0
     @State private var showingBOM = false
     @State private var updatesEnabled = false
-    @State private var fetching = false
+    @State private var networkAvailable: Bool?
     @State private var liveData = CairnsLive.DashboardData()
 
     private let arguments = ProcessInfo.processInfo.arguments
     private var fast: Bool { arguments.contains("-fast") }
+    private var simulateReconnect: Bool { arguments.contains("-simulateReconnect") }
     private var simulation: Simulation {
         if arguments.contains("-offline") { return .offline }
         return arguments.contains("-outage") ? .outage : .standard
@@ -67,17 +69,31 @@ struct Dashboard: View {
             if session.screen == .glance { session.interact() }
         }
         .task(id: activeUpdates) {
-            fetching = false
+            guard !Task.isCancelled else { return }
+            networkAvailable = nil
             guard activeUpdates else { return }
+            if simulateReconnect {
+                networkAvailable = false
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                networkAvailable = true
+                return
+            }
+            for await path in NWPathMonitor() {
+                guard !Task.isCancelled else { return }
+                networkAvailable = path.status != .unsatisfied
+            }
+        }
+        .task(id: activeUpdates ? networkAvailable : nil) {
+            guard !Task.isCancelled else { return }
+            liveData.interrupt()
+            guard activeUpdates, let networkAvailable else { return }
             while !Task.isCancelled {
-                let requested = liveData.begin(at: .now)
+                let requested = liveData.begin(at: .now, connected: networkAvailable)
                 if !requested.isEmpty {
-                    fetching = true
-                    let result = await CairnsLive.fetch(requested)
+                    let result = await fetchUpdates(requested)
                     guard !Task.isCancelled else { return }
                     now = .now
-                    liveData.apply(result, requested: requested)
-                    fetching = false
+                    liveData.apply(result)
                 }
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
             }
@@ -140,11 +156,20 @@ struct Dashboard: View {
         }
     }
 
+    private func fetchUpdates(_ requested: Set<CairnsLive.Product>) async -> CairnsLive.Result {
+        guard simulateReconnect else { return await CairnsLive.fetch(requested) }
+        let now = Date.now
+        let day = sample.forecasts(at: now)[CairnsSample.town.id]
+        return .init(days: day.map { [$0] }, observation: sample.observations(at: now)[CairnsStation.id])
+    }
+
     private var bomStatus: String {
-        if !updatesEnabled { return "Bureau of Meteorology · Paused" }
-        if fetching { return "Bureau of Meteorology · Updating" }
-        if liveData.hasFailure { return "Bureau of Meteorology · Update unavailable" }
-        return "Bureau of Meteorology"
+        let source = simulateReconnect ? "Sample data" : "Bureau of Meteorology"
+        if !updatesEnabled { return "\(source) · Paused" }
+        if networkAvailable == false { return "\(source) · Waiting for network" }
+        if liveData.fetching { return "\(source) · Updating" }
+        if liveData.hasFailure { return "\(source) · Will retry automatically" }
+        return source
     }
 }
 

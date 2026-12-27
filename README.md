@@ -10,7 +10,7 @@ A SwiftUI weather prototype for tvOS. Eleven sample locations span all eight sta
 
 Run `swift test` from the repository root for the data and display logic. Use Product → Test in Xcode for simulator remote tests. See the [test and pilot log](docs/testing.md) for fixture scenarios and launch arguments.
 
-Select **Cairns, QLD**, then choose **Start BOM updates**. The app fetches once on start, then checks for scheduled forecast and station issues while Cairns is on screen and the app is active. Choose **Pause BOM updates** to stop requests. On wake, the app checks only the latest due issue for each feed. Both modes show “Warnings unavailable”. See the [BOM access review](docs/bom-access.md#cairns-personal-use-pilot).
+Select **Cairns, QLD**, then choose **Start BOM updates**. The app fetches once on start, then checks for scheduled forecast and station issues while Cairns is on screen and the app is active. Choose **Pause BOM updates** to stop requests. On wake, the app checks the latest due issue for each feed. If the network is offline it waits for reconnection. Failed or interrupted downloads retry automatically, with at least ten minutes between attempts per feed. Retained readings are marked stale when an update is missed. Updates stay enabled for the current session only. Both modes show “Warnings unavailable”. See the [BOM access review](docs/bom-access.md#cairns-personal-use-pilot).
 
 ## First release
 

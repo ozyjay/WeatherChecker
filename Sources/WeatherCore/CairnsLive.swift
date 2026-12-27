@@ -23,45 +23,72 @@ enum CairnsLive {
     }
 
     struct DashboardData {
+        private static let minimumInterval: TimeInterval = 10 * 60
         private var attempts: [Product: Date] = [:]
-        private var failures: Set<Product> = []
+        private var retryDelays: [Product: TimeInterval] = [:]
+        private var inFlight: Set<Product> = []
+        private var waitingForNetwork: Set<Product> = []
         private var days: [Forecast] = []
         private var observation: Observation?
 
-        mutating func begin(at now: Date) -> Set<Product> {
-            let due = Product.allCases.filter { product in
+        var fetching: Bool { !inFlight.isEmpty }
+        var hasFailure: Bool { !retryDelays.isEmpty || !waitingForNetwork.isEmpty }
+
+        mutating func begin(at now: Date, connected: Bool = true) -> Set<Product> {
+            guard !fetching else { return [] }
+            let due = Set(Product.allCases.filter { product in
                 guard let last = attempts[product] else { return true }
-                return now.timeIntervalSince(last) >= 600 && product.latestSlot(at: now) > last
+                let elapsed = now.timeIntervalSince(last)
+                guard elapsed >= Self.minimumInterval else { return false }
+                if product.latestSlot(at: now) > last { return true }
+                return retryDelays[product].map { elapsed >= $0 } ?? false
+            })
+            guard connected else {
+                // A missing network path on wake must not spend a download attempt.
+                waitingForNetwork = due
+                return []
             }
+            inFlight = due
             for product in due { attempts[product] = now }
-            return Set(due)
+            return due
         }
 
-        mutating func apply(_ result: Result, requested: Set<Product>) {
-            if requested.contains(.forecast) {
+        mutating func interrupt() {
+            // The previous foreground task was cancelled before it could apply a result.
+            if fetching { apply(Result(days: nil, observation: nil)) }
+        }
+
+        mutating func apply(_ result: Result) {
+            var failed = inFlight
+            if inFlight.contains(.forecast) {
                 if let incoming = result.days, let first = incoming.first,
                    first.issued >= (days.first?.issued ?? .distantPast) {
                     days = incoming
-                    failures.remove(.forecast)
-                } else {
-                    failures.insert(.forecast)
+                    failed.remove(.forecast)
                 }
             }
-            if requested.contains(.observation) {
+            if inFlight.contains(.observation) {
                 if let reading = result.observation,
                    reading.measured >= (observation?.measured ?? .distantPast) {
                     observation = reading
-                    failures.remove(.observation)
-                } else {
-                    failures.insert(.observation)
+                    failed.remove(.observation)
                 }
             }
+            for product in inFlight {
+                if failed.contains(product) {
+                    let next = retryDelays[product].map { $0 * 2 } ?? Self.minimumInterval
+                    retryDelays[product] = min(next, 3600)
+                } else {
+                    retryDelays[product] = nil
+                }
+            }
+            waitingForNetwork.subtract(inFlight)
+            inFlight.removeAll()
         }
-
-        var hasFailure: Bool { !failures.isEmpty }
 
         func report(at now: Date) -> Report {
             let today = days.first { CairnsSample.town.calendar.isDate($0.validDay, inSameDayAs: now) }
+            let failures = waitingForNetwork.union(retryDelays.keys)
             return CairnsLive.report(at: now, forecast: today, observation: observation, failures: failures)
         }
     }

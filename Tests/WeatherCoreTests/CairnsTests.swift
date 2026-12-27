@@ -3,16 +3,112 @@ import Testing
 @testable import WeatherCore
 
 struct CairnsTests {
+    private func success(at now: Date) -> CairnsLive.Result {
+        let day = Forecast(source: "test", issued: now, validDay: now, summary: "Fine", symbol: "sun.max",
+                           high: 32, low: 23, rain: 0)
+        let reading = Observation(source: "test", station: "Cairns Aero", measured: now, celsius: 28)
+        return .init(days: [day], observation: reading)
+    }
+
     @Test func schedulesIndependentUpdatesAndSkipsMissedSlots() {
         var dashboard = CairnsLive.DashboardData()
         let noon = CairnsSample.reference
         #expect(dashboard.begin(at: noon) == [.forecast, .observation])
+        dashboard.apply(success(at: noon))
         #expect(dashboard.begin(at: noon + 599).isEmpty)
         #expect(dashboard.begin(at: noon + 12 * 60) == [.observation])
+        dashboard.apply(success(at: noon + 12 * 60))
         let wake = noon + (3 * 60 + 15) * 60
         #expect(dashboard.begin(at: wake) == [.forecast, .observation])
+        dashboard.apply(success(at: wake))
         #expect(dashboard.begin(at: wake).isEmpty)
         #expect(dashboard.begin(at: wake + 10 * 60) == [.observation])
+    }
+
+    @Test func wakesOfflineThenRefreshesOnceWhenConnected() {
+        let noon = CairnsSample.reference
+        let wake = noon + 20 * 3600
+        var dashboard = CairnsLive.DashboardData()
+        #expect(dashboard.begin(at: noon) == [.forecast, .observation])
+        dashboard.apply(success(at: noon))
+        #expect(dashboard.begin(at: wake, connected: false).isEmpty)
+        #expect(dashboard.hasFailure && !dashboard.fetching)
+        let offline = dashboard.report(at: wake)
+        #expect(offline.observation?.measured == noon && offline.observationStale)
+        #expect(offline.forecast == nil && offline.warningText == "Warnings unavailable")
+        #expect(dashboard.begin(at: wake + 5) == [.forecast, .observation])
+        #expect(dashboard.begin(at: wake + 6).isEmpty)
+        dashboard.apply(success(at: wake))
+        #expect(!dashboard.hasFailure && !dashboard.fetching)
+        #expect(dashboard.report(at: wake + 7).observation?.measured == wake)
+        #expect(dashboard.begin(at: wake + 7).isEmpty)
+    }
+
+    @Test func offlineMarksOnlyDueFeedsStaleWithoutStartingBackoff() {
+        let noon = CairnsSample.reference
+        var dashboard = CairnsLive.DashboardData()
+        #expect(dashboard.begin(at: noon) == [.forecast, .observation])
+        dashboard.apply(success(at: noon))
+        #expect(dashboard.begin(at: noon + 599, connected: false).isEmpty)
+        #expect(!dashboard.hasFailure)
+        #expect(dashboard.begin(at: noon + 600, connected: false).isEmpty)
+        let report = dashboard.report(at: noon + 600)
+        #expect(report.observationStale && !report.forecastStale)
+        #expect(dashboard.begin(at: noon + 601) == [.observation])
+        dashboard.apply(success(at: noon + 601))
+        #expect(!dashboard.hasFailure)
+        #expect(dashboard.report(at: noon + 601).forecast?.issued == noon)
+    }
+
+    @Test func retriesInterruptedUpdateWithoutBypassingMinimumInterval() {
+        let noon = CairnsSample.reference
+        var dashboard = CairnsLive.DashboardData()
+        #expect(dashboard.begin(at: noon) == [.forecast, .observation])
+        dashboard.interrupt()
+        dashboard.interrupt()
+        #expect(dashboard.hasFailure && !dashboard.fetching)
+        #expect(dashboard.begin(at: noon + 599).isEmpty)
+        #expect(dashboard.begin(at: noon + 600) == [.forecast, .observation])
+        dashboard.apply(success(at: noon + 600))
+        #expect(!dashboard.hasFailure)
+        #expect(dashboard.begin(at: noon + 1200) == [.observation])
+    }
+
+    @Test func failedForecastBacksOffIndependentlyAndRecoversBeforeNextIssue() {
+        let noon = CairnsSample.reference
+        var dashboard = CairnsLive.DashboardData()
+        for minute in stride(from: 0, through: 140, by: 10) {
+            let now = noon + Double(minute * 60)
+            let retry = [0, 10, 30, 70, 130].contains(minute)
+            let requested = dashboard.begin(at: now)
+            #expect(requested.contains(.forecast) == retry)
+            #expect(requested.contains(.observation))
+            let result = success(at: now)
+            dashboard.apply(.init(days: minute >= 130 ? result.days : nil, observation: result.observation))
+            #expect(dashboard.hasFailure == (minute < 130))
+            #expect(!dashboard.report(at: now).observationStale)
+        }
+        #expect(dashboard.report(at: noon + 140 * 60).forecast?.issued == noon + 130 * 60)
+    }
+
+    @Test func newIssueTakesPriorityOverBackoffAndSuccessResetsRetries() {
+        let slot = CairnsSample.reference + 195 * 60 // 15:15 AEST
+        var dashboard = CairnsLive.DashboardData()
+        for start in [slot - 1200, slot - 600, slot] {
+            #expect(dashboard.begin(at: start) == [.forecast, .observation])
+            if start == slot {
+                dashboard.apply(success(at: start))
+            } else {
+                dashboard.apply(.init(days: nil, observation: nil))
+            }
+        }
+        let evening = slot + 350 * 60 // 21:05 AEST
+        #expect(dashboard.begin(at: evening) == [.forecast, .observation])
+        dashboard.apply(.init(days: nil, observation: success(at: evening).observation))
+        let report = dashboard.report(at: evening)
+        #expect(report.forecast?.issued == slot && report.forecastStale)
+        #expect(!report.observationStale)
+        #expect(dashboard.begin(at: evening + 600) == [.forecast, .observation])
     }
 
     @Test func keepsLastReadingThroughOutageAndUsesNextDaysForecast() throws {
@@ -21,16 +117,19 @@ struct CairnsTests {
         let days = try CairnsForecast.parseDays(xml, at: noon, areaCode: nil)
         var dashboard = CairnsLive.DashboardData()
         let reading = Observation(source: "test", station: "Cairns Aero", measured: noon, celsius: 28)
-        dashboard.apply(.init(days: days, observation: reading), requested: [.forecast, .observation])
+        #expect(dashboard.begin(at: noon) == [.forecast, .observation])
+        dashboard.apply(.init(days: days, observation: reading))
         #expect(!dashboard.report(at: noon).observationStale)
-        dashboard.apply(.init(days: nil, observation: nil), requested: [.observation])
+        #expect(dashboard.begin(at: noon + 600) == [.observation])
+        dashboard.apply(.init(days: nil, observation: nil))
         #expect(dashboard.hasFailure)
         #expect(dashboard.report(at: noon + 600).observationStale)
         #expect(!dashboard.report(at: noon + 600).forecastStale)
         #expect(dashboard.report(at: noon + 600).observation?.celsius == 28)
         #expect(dashboard.report(at: noon + 12 * 3600).forecast?.high == 33)
         let recovery = Observation(source: "test", station: "Cairns Aero", measured: noon + 1200, celsius: 30)
-        dashboard.apply(.init(days: nil, observation: recovery), requested: [.observation])
+        #expect(dashboard.begin(at: noon + 1200) == [.observation])
+        dashboard.apply(.init(days: nil, observation: recovery))
         #expect(!dashboard.hasFailure && !dashboard.report(at: noon + 1200).observationStale)
         #expect(dashboard.report(at: noon + 1200).warningText == "Warnings unavailable")
     }
