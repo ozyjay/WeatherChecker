@@ -1,6 +1,6 @@
 # BOM access review
 
-Reviewed 27 December 2026. The current pilot is for personal use on one Apple TV. Cairns supports optional foreground updates.
+Reviewed 27 December 2026. The current pilot is for personal use on one Apple TV. The Queensland pilot uses the same two products as the original Cairns pilot.
 
 ## Access and reuse
 
@@ -11,17 +11,21 @@ These conditions apply to each product below unless BOM specifies different term
 - The FTP guide asks clients to consider publication frequency. A numeric polling allowance, cache duration, permission to serve a private device via a backend, required credit wording and any product-specific exceptions remain unverified for all three families. FTP delete times describe server retention. Do not assume a Creative Commons licence or display the BOM logo.
 - For publication, seek [Registered User Services](https://reg.bom.gov.au/) terms covering the selected products, attribution, derived JSON, caching, redistribution and commercial status. The guides describe registered FTP and cloud SFTP. Account credentials, subscription scope, approved rates and costs remain unconfirmed. Keep credentials off the TV and out of Git.
 
-## Cairns personal-use pilot
+## Queensland personal-use pilot
+
+The existing personal-use scope, FTP access, attribution, polling and reuse limits below cover both statewide files. The app decodes all Queensland point locations in one pass. Switching towns reuses the same downloads. The device saves the selected location ID and name, the update preference and request times. Weather values and the full catalogue stay in memory. A fresh launch with updates enabled requests both feeds for Queensland once the ten-minute minimum for each has elapsed.
 
 | Data | Documented product | Pilot behaviour |
 | --- | --- | --- |
-| Town forecast | Queensland Précis XML, `ftp://ftp.bom.gov.au/anon/gen/fwo/IDQ11295.xml`. [Text forecasts guide](https://www.bom.gov.au/catalogue/Bureau_of_Meteorology_text_forecasts_user_guide.pdf) | Select Cairns (`QLD_PT006`) and match the period to its local date. Mark forecasts stale after eight hours, based on the longest routine issue gap plus a buffer. |
-| Station observation | Queensland ten-minute station XML, `ftp://ftp.bom.gov.au/anon/gen/fwo/IDQ60920.xml`. [Observations guide](https://www.bom.gov.au/catalogue/Observations-XML.pdf) | Read Cairns Aero (BOM 031011, WMO 94287). Show the station and observation time. Mark readings stale at 30 minutes. |
-| Warnings | Cairns coverage and freshness are unverified. | Both modes show “Warnings unavailable”. |
+| Town forecast | Queensland Précis XML, `ftp://ftp.bom.gov.au/anon/gen/fwo/IDQ11295.xml`. [Text forecasts guide](https://www.bom.gov.au/catalogue/Bureau_of_Meteorology_text_forecasts_user_guide.pdf) | Index Queensland location AACs and match the period to the local date. Mark forecasts stale after eight hours, based on the longest routine issue gap plus a buffer. |
+| Station observation | Queensland ten-minute station XML, `ftp://ftp.bom.gov.au/anon/gen/fwo/IDQ60920.xml`. [Observations guide](https://www.bom.gov.au/catalogue/Observations-XML.pdf) | Match station metadata independently for each town. Cairns Aero uses BOM 031011 and WMO 94287. Show the station and observation time. Mark readings stale at 30 minutes. |
+| Warnings | Queensland coverage and freshness are unverified. | Both modes show “Warnings unavailable”. |
+
+The forecast index uses the location AAC, with aliases for the existing Brisbane, Cairns and Richmond selections. The station feed has its own BOM and WMO identifiers. For Cairns the app requires both identifiers above. Elsewhere it looks for a unique station description matching the town in the same forecast district. If there is no exact match it accepts one unambiguous match with an Airport, Aero, Aerodrome, AWS, Airport AWS or Township suffix. This is a pilot matching rule. BOM has not certified each pairing. The dashboard displays the station name from the observation product and leaves readings unavailable for unmatched or ambiguous locations.
 
 Personal downloading and use rely on BOM's published default terms for anonymous FTP. The app uses anonymous access with no API key and attributes live data to **Bureau of Meteorology** in both views. Product-specific credit wording beyond the default terms remains unverified. The app keeps only decoded display values in memory for the session, with the URL cache disabled. There is no server, disk data cache or redistribution. BOM documents the [anonymous FTP service for automated downloads](https://www.bom.gov.au/catalogue/data-feeds.shtml) and advises aligning downloads with each product's update frequency. It does not publish a numeric allowance for requests or confirm a service guarantee.
 
-The TV requests both files when the user starts updates. After a successful download, it waits for the next routine issue with a short publication buffer. Cairns forecasts are checked at 03:15, 09:05, 15:15 and 21:05 AEST. Station observations are checked two minutes after each ten-minute issue. The app spaces attempts for each product at least ten minutes apart, including after pause or wake. On resumption it checks only the latest due issue. If tvOS reports no network path, the app defers due requests until connectivity returns.
+The TV requests both files when the user starts updates. After a successful download, it waits for the next routine issue with a short publication buffer. Queensland forecasts are checked at 03:15, 09:05, 15:15 and 21:05 AEST. Station observations are checked two minutes after each ten-minute issue. The app spaces attempts for each product at least ten minutes apart, including after pause or wake. On resumption it checks only the latest due issue. If tvOS reports no network path, the app defers due requests until connectivity returns.
 
 Failed or interrupted downloads can retry the same issue after 10, 20, then 40 minutes and hourly thereafter. A new issue takes priority over this delay, subject to the ten-minute minimum. This keeps observations on their usual cadence. Each product returns to its routine schedule on success. These are app settings for the personal pilot. BOM has not confirmed numeric polling or retry limits.
 

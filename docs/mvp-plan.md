@@ -20,14 +20,14 @@ Start milestones 1 and 2 in parallel. Synthetic fixtures cover UI and parser dev
 
 ## 3. Build the national data pipeline
 
-- **Status:** Local fixture decoding, indexing, station and warning matching, expiry and failure handling implemented. Live ingestion and national coverage checks await milestone 2.
+- **Status:** Local fixture decoding, indexing, station and warning matching, expiry and failure handling implemented. Queensland now indexes named locations from the live Précis file and matches stations from the statewide observation file. National ingestion and coverage checks await milestone 2.
 - **Deliverables:** Ingest approved products and index named forecast locations by stable IDs. Map observations to suitable stations and warnings to published areas independently. Define freshness and expiry rules per product from its cadence and validity fields; retain source identifiers and timestamps. Use a small JSON API only if the confirmed terms permit backend caching and serving.
 - **Done when:** Compare index counts and IDs with the approved forecast products by state and territory to detect omissions. Fixture tests cover duplicate names, missing or stale data, malformed or partial feeds, warning-area matching and warning expiry. A failed or incomplete warning update must not become an all-clear.
 - **Blockers:** Milestone 2 for live ingestion or serving.
 
 ## 4. Connect the Apple TV app
 
-- **Status:** Cairns supports opt-in foreground updates of BOM forecast and station XML on independent schedules, with automatic retries after an interruption. The [overnight recovery check](testing.md#physical-apple-tv-pilot) needs repeating on hardware. Live warnings, national integration and Apple TV hardware checks remain pending.
+- **Status:** Queensland supports opt-in foreground updates of BOM forecasts and observations on independent schedules. The selected location and update preference persist across launches. The [overnight recovery check](testing.md#physical-apple-tv-pilot) needs repeating on hardware. Live warnings, national integration and Apple TV hardware checks remain pending.
 - **Deliverables:** Connect the app to the approved data path. Show required BOM attribution, the reporting station and observation time, and the forecast for the selected town’s local date. Label stale and missing data. Show ‘no active warnings’ only when a fresh, complete warning update covers the location; otherwise show that warning status cannot be verified.
 - **Done when:** Test at least one location per state and territory on Apple TV, including locations in different time zones. Simulate a cold start offline, a feed outage after a successful refresh, and recovery. Verify that old data is not presented as current and unavailable warnings are not presented as an all-clear.
 - **Blockers:** Milestones 1 and 3.

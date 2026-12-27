@@ -5,10 +5,21 @@ import SwiftUI
 struct WeatherCheckerApp: App {
     private let sample = try? Sample.load()
 
+    private let preferences: UserDefaults = {
+        let process = ProcessInfo.processInfo
+        if let suite = process.environment["WEATHER_TEST_SUITE"] {
+            return UserDefaults(suiteName: suite)!
+        }
+        if process.arguments.contains("-simulateReconnect") {
+            return UserDefaults(suiteName: "WeatherChecker.Simulation")!
+        }
+        return .standard
+    }()
+
     var body: some Scene {
         WindowGroup {
             if let sample {
-                Dashboard(sample: sample)
+                Dashboard(sample: sample).defaultAppStorage(preferences)
             } else {
                 ContentUnavailableView("Sample data unavailable", systemImage: "cloud.slash",
                                        description: Text("Forecast, observation and warnings unavailable"))
@@ -26,10 +37,14 @@ struct Dashboard: View {
     @State private var store = WeatherStore()
     @State private var now = Date.now
     @State private var cycle = 0
-    @State private var showingBOM = false
-    @State private var updatesEnabled = false
+    private enum UpdateMode: String { case sample, enabled, paused }
+    @AppStorage("queenslandUpdates") private var mode = UpdateMode.sample
+    @AppStorage("selectedTownName") private var savedName = ""
+    @AppStorage("forecastAttempt") private var forecastAttempt = 0.0
+    @AppStorage("observationAttempt") private var observationAttempt = 0.0
+    @State private var restoredAttempts = false
     @State private var networkAvailable: Bool?
-    @State private var liveData = CairnsLive.DashboardData()
+    @State private var liveData = QueenslandLive.DashboardData()
     @State private var simulatedAttempts = 0
 
     private let arguments = ProcessInfo.processInfo.arguments
@@ -42,24 +57,28 @@ struct Dashboard: View {
     }
 
     var body: some View {
-        let town = sample.index.restore(townID)
-        let isCairns = town.id == CairnsSample.town.id
-        let live = isCairns && showingBOM
-        let activeUpdates = isCairns && updatesEnabled && phase == .active && session.screen != .picker
-        let report = live ? liveData.report(at: now)
+        let town = liveData.selectedTown(in: sample.index, savedID: townID, savedName: savedName)
+        let isQueensland = town.state == "QLD"
+        let live = isQueensland && mode != .sample
+        let activeUpdates = isQueensland && mode == .enabled && phase == .active && session.screen != .picker
+        let report = live ? liveData.report(for: town, at: now)
                           : store.report(for: town, at: now)
         ZStack {
             Landscape().ignoresSafeArea()
             if session.screen == .picker {
-                TownPicker(index: sample.index, selection: town.id) { selection in
-                    if let selection { townID = selection }
+                let index = liveData.index(including: sample.index, selection: town)
+                TownPicker(index: index, selection: town.id, catalogueLoaded: !liveData.locations.isEmpty, updatesEnabled: mode == .enabled) { selection in
+                    if let selection {
+                        savedName = selection.name
+                        townID = selection.id
+                    }
                     session.show(.glance)
                 }
             } else {
                 WeatherView(report: report, now: now, ambient: session.screen == .ambient,
                             offline: store.offline,
                             bomStatus: live ? bomStatus : nil) {
-                    controls(canFetch: isCairns)
+                    controls(canFetch: isQueensland)
                 }
             }
         }
@@ -89,10 +108,19 @@ struct Dashboard: View {
             guard !Task.isCancelled else { return }
             liveData.interrupt()
             guard activeUpdates, let networkAvailable else { return }
+            if !restoredAttempts && !simulateReconnect {
+                liveData.restoreAttempts([.forecast: Date(timeIntervalSince1970: forecastAttempt),
+                                          .observation: Date(timeIntervalSince1970: observationAttempt)], at: .now)
+                restoredAttempts = true
+            }
             while !Task.isCancelled {
                 let scheduleTime = Date.now + (simulateRetry ? Double(min(simulatedAttempts, 2)) * 600 : 0)
                 let requested = liveData.begin(at: scheduleTime, connected: networkAvailable)
                 if !requested.isEmpty {
+                    if !simulateReconnect {
+                        if requested.contains(.forecast) { forecastAttempt = scheduleTime.timeIntervalSince1970 }
+                        if requested.contains(.observation) { observationAttempt = scheduleTime.timeIntervalSince1970 }
+                    }
                     let result = await fetchUpdates(requested)
                     guard !Task.isCancelled else { return }
                     now = .now
@@ -140,10 +168,9 @@ struct Dashboard: View {
                 .focused($focus, equals: .ambient)
                 .accessibilityIdentifier("ambient")
                 if canFetch {
-                    Button(updatesEnabled ? "Pause BOM updates" : "Start BOM updates") {
+                    Button(mode == .enabled ? "Pause BOM updates" : "Start BOM updates") {
                         session.interact()
-                        showingBOM = true
-                        updatesEnabled.toggle()
+                        mode = mode == .enabled ? .paused : .enabled
                     }
                     .focused($focus, equals: .live)
                     .accessibilityIdentifier("fetch-bom")
@@ -160,20 +187,38 @@ struct Dashboard: View {
         }
     }
 
-    private func fetchUpdates(_ requested: Set<CairnsLive.Product>) async -> CairnsLive.Result {
-        guard simulateReconnect else { return await CairnsLive.fetch(requested) }
+    private func fetchUpdates(_ requested: Set<QueenslandLive.Product>) async -> QueenslandLive.Result {
+        guard simulateReconnect else { return await QueenslandLive.fetch(requested) }
         let now = Date.now
-        let day = sample.forecasts(at: now)[CairnsSample.town.id]
-        let reading = simulateRetry && simulatedAttempts == 1 ? nil : sample.observations(at: now)[CairnsStation.id]
-        return .init(days: day.map { [$0] }, observation: reading)
+        let forecasts = sample.forecasts(at: now)
+        let observations = sample.observations(at: now)
+        var locations: [String: QueenslandForecast.Location] = [:]
+        var stations: [String: QueenslandLive.Station] = [:]
+        for town in sample.index.towns where town.state == "QLD" {
+            guard let day = forecasts[town.id], let wmo = town.stationID, let reading = observations[wmo] else { continue }
+            locations[town.id] = .init(town: town, district: "sample", days: [day])
+            let id = town.id == "qld-cairns" ? "031011" : wmo
+            stations[id] = .init(id: id, wmo: wmo, description: town.name, district: "sample", reading: reading)
+        }
+        let extra = QueenslandForecast.town(id: "QLD_PT999", name: "Abbot Bay")
+        if let day = forecasts["qld-brisbane"] {
+            locations[extra.id] = .init(town: extra, district: "sample", days: [day])
+        }
+        stations["synthetic"] = .init(id: "synthetic", wmo: "sample", description: extra.name, district: "sample",
+            reading: Observation(source: "sample", station: "Abbot Bay Airport", measured: now - 300, celsius: 27))
+        return .init(locations: locations, stations: simulateRetry && simulatedAttempts == 1 ? nil : stations)
     }
 
     private var bomStatus: String {
         let source = simulateReconnect ? "Sample data" : "Bureau of Meteorology"
-        if !updatesEnabled { return "\(source) · Paused" }
+        if mode == .paused { return "\(source) · Paused" }
         if networkAvailable == false { return "\(source) · Waiting for network" }
         if liveData.fetching { return "\(source) · Updating" }
         if liveData.hasFailure { return "\(source) · Will retry automatically" }
+        if let next = liveData.nextStartupRequest {
+            let minutes = max(1, Int(ceil(next.timeIntervalSince(now) / 60)))
+            return "\(source) · Next update in \(minutes) min"
+        }
         return source
     }
 }
@@ -181,24 +226,32 @@ struct Dashboard: View {
 private struct TownPicker: View {
     let index: TownIndex
     let selection: String
-    let finish: (String?) -> Void
+    let catalogueLoaded: Bool
+    let updatesEnabled: Bool
+    let finish: (Town?) -> Void
     @State private var query = ""
+
+    private var pickerHint: String {
+        if catalogueLoaded { return "Queensland forecast locations · Other states and territories use samples" }
+        if updatesEnabled { return "Return to a QLD town to finish loading Queensland locations" }
+        return "Start BOM updates in a QLD town to load all Queensland locations"
+    }
 
     var body: some View {
         let matches = index.search(query)
         VStack(alignment: .leading, spacing: 30) {
             Text("Choose a location").font(.title.bold())
-            Text("Sample locations across Australia").foregroundStyle(.secondary)
+            Text(pickerHint).font(.system(size: 28)).foregroundStyle(.secondary)
             TextField("Search by town or state abbreviation", text: $query)
                 .autocorrectionDisabled()
             if matches.isEmpty {
-                Text("No matching sample locations").padding(.vertical)
+                Text("No matching locations").padding(.vertical)
                 Spacer()
             } else {
                 ScrollView {
                     LazyVStack(spacing: 26) {
                         ForEach(matches) { town in
-                            Button { finish(town.id) } label: {
+                            Button { finish(town) } label: {
                                 HStack {
                                     Text(town.label)
                                     Spacer()

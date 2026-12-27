@@ -1,14 +1,21 @@
 import Foundation
 
-enum CairnsForecast {
-    static func parse(_ data: Data, at now: Date, areaCode: String? = nil) throws -> Forecast? {
-        try parseDays(data, at: now, areaCode: areaCode).first {
-            CairnsSample.town.calendar.isDate($0.validDay, inSameDayAs: now)
-        }
+enum QueenslandForecast {
+    struct Location {
+        let town: Town
+        let district: String?
+        let days: [Forecast]
     }
 
-    static func parseDays(_ data: Data, at now: Date, areaCode: String?) throws -> [Forecast] {
-        let document = Document(areaCode: areaCode)
+    // Keep existing selections and sample IDs when the live catalogue arrives.
+    static let legacyIDs = ["QLD_PT001": "qld-brisbane", "QLD_PT006": "qld-cairns", "QLD_PT149": "qld-richmond"]
+
+    static func town(id: String, name: String) -> Town {
+        Town(id: id, name: name, state: "QLD", zone: "Australia/Brisbane", stationID: nil, areas: [])
+    }
+
+    static func parse(_ data: Data, at now: Date, sample: Bool = false) throws -> [String: Location] {
+        let document = Document()
         let parser = XMLParser(data: data)
         parser.externalEntityResolvingPolicy = .never
         parser.delegate = document
@@ -18,15 +25,23 @@ enum CairnsForecast {
               let issued = ISO8601DateFormatter().date(from: issue)
         else { throw SampleError.invalidData }
 
-        guard issued <= now else { return [] }
+        guard issued <= now else { return [:] }
         let dates = ISO8601DateFormatter()
         let calendar = CairnsSample.town.calendar
-        var seen: Set<Date> = []
-        return try document.days.compactMap { day in
-            guard let start = dates.date(from: day.start) else { return nil }
-            guard seen.insert(calendar.startOfDay(for: start)).inserted else { throw SampleError.invalidData }
-            return forecast(for: day, issued: issued, start: start, sample: areaCode == nil)
+        var locations: [String: Location] = [:]
+        for area in document.areas {
+            guard sample || area.code.hasPrefix("QLD_PT") else { continue }
+            let id = legacyIDs[area.code] ?? area.code
+            guard locations[id] == nil else { throw SampleError.invalidData }
+            var seen: Set<Date> = []
+            let days = try area.days.compactMap { day -> Forecast? in
+                guard let start = dates.date(from: day.start) else { return nil }
+                guard seen.insert(calendar.startOfDay(for: start)).inserted else { throw SampleError.invalidData }
+                return forecast(for: day, issued: issued, start: start, sample: sample)
+            }
+            locations[id] = Location(town: town(id: id, name: area.name), district: area.district, days: days)
         }
+        return locations
     }
 
     private static func forecast(for day: Day, issued: Date, start: Date, sample: Bool) -> Forecast? {
@@ -45,6 +60,13 @@ enum CairnsForecast {
                         high: high, low: low, rain: rain)
     }
 
+    private struct Area {
+        let code: String
+        let name: String
+        let district: String?
+        var days: [Day] = []
+    }
+
     private struct Day {
         let start: String
         var fields: [String: String] = [:]
@@ -52,25 +74,22 @@ enum CairnsForecast {
 
     private final class Document: NSObject, XMLParserDelegate {
         private let areaPath = ["product", "forecast", "area"]
-        private let areaCode: String?
+        private var area: Area?
         private var path: [String] = []
-        private var isCairns = false
         private var day: Day?
         private var field: String?
         private var text = ""
         var metadata: [String: String] = [:]
-        var days: [Day] = []
-
-        init(areaCode: String?) { self.areaCode = areaCode }
+        var areas: [Area] = []
 
         func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?,
                     qualifiedName: String?, attributes: [String: String]) {
             path.append(name)
-            if path == areaPath {
-                isCairns = (areaCode == nil || attributes["aac"] == areaCode) &&
-                    attributes["type"] == "location" &&
-                    attributes["description"]?.caseInsensitiveCompare("Cairns") == .orderedSame
-            } else if isCairns && path == areaPath + ["forecast-period"],
+            if path == areaPath, attributes["type"] == "location",
+               let code = attributes["aac"], !code.isEmpty,
+               let name = attributes["description"]?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+                area = Area(code: code, name: name, district: attributes["parent-aac"])
+            } else if area != nil && path == areaPath + ["forecast-period"],
                       let start = attributes["start-time-local"] {
                 day = Day(start: start)
             } else if day != nil && (path == areaPath + ["forecast-period", "element"] ||
@@ -92,10 +111,11 @@ enum CairnsForecast {
                 day?.fields[field] = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 self.field = nil
             } else if path == areaPath + ["forecast-period"], let day {
-                days.append(day)
+                area?.days.append(day)
                 self.day = nil
             } else if path == areaPath {
-                isCairns = false
+                if let area { areas.append(area) }
+                area = nil
             } else if path == ["product", "amoc", "identifier"] ||
                         path == ["product", "amoc", "issue-time-utc"] {
                 metadata[name] = text.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -1,6 +1,6 @@
 # Australian Weather for Apple TV
 
-A SwiftUI weather prototype for tvOS. Eleven sample locations span all eight states and territories. Cairns also supports direct BOM updates for personal use.
+A SwiftUI weather prototype for tvOS. Eleven sample locations span all eight states and territories. Queensland supports direct BOM updates for personal use.
 
 ## Run the prototype
 
@@ -10,7 +10,13 @@ A SwiftUI weather prototype for tvOS. Eleven sample locations span all eight sta
 
 Run `swift test` from the repository root for the data and display logic. Use Product → Test in Xcode for simulator remote tests. See the [test and pilot log](docs/testing.md) for fixture scenarios and launch arguments.
 
-Select **Cairns, QLD**, then choose **Start BOM updates**. The app fetches once on start, then checks for scheduled forecast and station issues while Cairns is on screen and the app is active. Choose **Pause BOM updates** to stop requests. On wake, the app checks the latest due issue for each feed. If the network is offline it waits for reconnection. Failed or interrupted downloads retry automatically, with at least ten minutes between attempts per feed. Retained readings are marked stale when an update is missed. Updates stay enabled for the current session only. Both modes show “Warnings unavailable”. See the [BOM access review](docs/bom-access.md#cairns-personal-use-pilot).
+## Live Queensland weather
+
+1. Select Brisbane, Cairns or Richmond in QLD and choose **Start BOM updates**. The app downloads the Queensland forecast and observation files once for the whole state.
+2. After the first successful forecast download, open **Change location** and search for a Queensland town. Switching towns uses the same downloads. The app shows a station name and observation time where it can match a station. Some locations have a forecast only. Live warnings are unavailable.
+3. The app remembers the selected town and whether updates are enabled. **Pause BOM updates** also lasts across launches. Other states and territories show labelled samples. Returning to Queensland resumes the saved setting.
+
+Updates run while a Queensland dashboard is visible and active. On wake the app checks the latest due issue for each feed, waits for connectivity and retries failed downloads. It marks retained values stale after missed updates. Weather data stays in memory. If the app restarts within ten minutes of a request, it shows the wait until the next allowed attempt. See the [BOM access review](docs/bom-access.md#queensland-personal-use-pilot).
 
 ## First release
 
@@ -22,7 +28,7 @@ Radar, maps and gridded forecasts for arbitrary coordinates are outside the firs
 
 ## Data and architecture
 
-The planned live app uses only official Bureau of Meteorology (BOM) products. The [BOM access review](docs/bom-access.md) records candidate IDs, issue times, evidence and open reuse questions. The Cairns pilot uses public FTP for personal use. Distribution is outside this pilot.
+The planned live app uses only official Bureau of Meteorology (BOM) products. The [BOM access review](docs/bom-access.md) records candidate IDs, issue times, evidence and open reuse questions. The Queensland pilot uses public FTP for personal use. Distribution is outside this pilot.
 
 | Need | Candidate BOM product | App behaviour |
 | --- | --- | --- |
@@ -30,7 +36,7 @@ The planned live app uses only official Bureau of Meteorology (BOM) products. Th
 | Current conditions | Station observation products | Show the reporting station and observation time. If a suitable station isn't available, show observations as unavailable. |
 | Official warnings | Warning products with published areas | Match warnings to the selected location using the published areas, not the observation station. Distinguish an unavailable feed from no active warnings. |
 
-`Sources/WeatherCore` contains the shared Swift code used by the app and Swift package tests. `Sample.json` is an internal fixture format. A future backend may serve JSON if BOM permits it. The Cairns parsers read bundled fixtures during sample mode and BOM XML during live updates. The prototype has no backend.
+`Sources/WeatherCore` contains the shared Swift code used by the app and Swift package tests. `Sample.json` is an internal fixture format. A future backend may serve JSON if BOM permits it. The Queensland parsers index forecast areas and station reports independently. The sample mode uses bundled fixtures. The prototype has no backend.
 
 ## Milestones
 

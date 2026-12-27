@@ -2,7 +2,7 @@
 
 ## Reproduce the checks
 
-Run `swift test` for the Swift package. The app target includes the same sources and sample file. Run the WeatherChecker scheme's UI tests on a dedicated Apple TV simulator. They change the simulator's saved sample town and attach screenshots to the Xcode test report.
+Run `swift test` for the Swift package. The app target includes the same sources and sample file. Run the WeatherChecker scheme's UI tests on a dedicated Apple TV simulator. Each UI test uses a separate preferences suite so saved live settings cannot trigger a download during fixture tests.
 
 ```sh
 xcodebuild -project WeatherChecker.xcodeproj -scheme WeatherChecker \
@@ -15,15 +15,17 @@ Choose an installed simulator name if different. In Xcode, add optional argument
 | Argument | Effect |
 | --- | --- |
 | `-fast` | Enter ambient after 5 seconds and refresh every 10 seconds. Normally both intervals are 60 seconds. |
-| `-simulateReconnect` | In Cairns, select **Start BOM updates**. Simulate five seconds offline each time updates become active, then supply labelled sample data without contacting BOM. |
+| `-simulateReconnect` | Select **Start BOM updates** in a Queensland town. Simulate five seconds offline each time updates become active, then supply labelled sample data without contacting BOM. |
 | `-simulateRetry` | Combine with `-simulateReconnect`. Advance the scheduler by ten minutes after each of the first two requests. The second request loses the station reading and the next one recovers automatically. |
 | `-offline` | Simulate a cold start without weather. The local picker remains available. |
 | `-outage` | Succeed at launch, fail the second update and recover on the third. Combine with `-fast` for a short test. |
 | `-townID qld-brisbane` | Override the initial saved ID for a test run. Remove this argument for the persistence check. |
 
-## Cairns fixture pilot
+## Queensland fixture pilot
 
 Select **Cairns, QLD** or launch with `-townID qld-cairns`. The bundled XML and JSON use invented values and fixed dates. The simulation shifts the parsed issue and observation ages to each refresh. The parser tests also exercise the original timestamps, including the local date changing before UTC.
+
+The statewide tests use invented XML values and cover discovery, stable IDs, separate Richmond entries, station matching, duplicate and ambiguous metadata, partial updates and relaunch timing. The simulator starts in Brisbane, selects the synthetic Abbot Bay entry, then relaunches twice to check automatic updates and pause persistence. The simulator bypasses the live request delay when using fixtures.
 
 The Swift suite advances the scheduler through seven days of overnight gaps, repeated observation failures and recovery. The simulator checks foreground reconnection, pause across backgrounding, stale data during a failed update and clearing the retry message.
 
@@ -56,6 +58,10 @@ Sample ages are relative to each successful refresh. Forecasts apply to the town
 
 ## Verification log
 
+27 December 2026 at 22:58 AEST, Queensland live check on macOS. A one-off run of the production fetcher and dashboard logic read both FTP files. All 113 location entries had a forecast for the local day. Of 149 station entries, the app found usable matches for 72 forecast locations. The other 41 had forecasts only. Spot checks included Brisbane, Cairns Aero, Townsville Aero, Richmond Airport, Toowoomba Airport, Mount Isa Aero, Gold Coast Seaway and Mackay. Counts reflect this download and may change. Foundation logged its FTP deprecation warning.
+
+27 December 2026, Queensland build. All 29 Swift tests passed. The tvOS 26.5 Apple TV 4K (3rd generation) simulator at 1080p passed all ten fixture UI tests, including selection of a discovered location and restoration of enabled and paused states after relaunch. The opt-in live simulator check was skipped. The unsigned Release build compiled for the generic tvOS device destination. Physical Apple TV acceptance of this build is pending.
+
 Extended Cairns recovery tests. All 24 Swift package tests passed. On the tvOS 26.5 simulator, both targeted recovery UI tests passed and the opt-in live check displayed the Cairns forecast and Cairns Aero observation. The recovery UI tests used simulated connectivity. Physical sleep and Wi-Fi behaviour remain outside this automated coverage.
 
 27 December 2026, Cairns recovery build. All 23 Swift package tests passed, including a simulated overnight gap, offline wake, interrupted downloads, independent retries and stale readings. All eight UI tests passed on the Apple TV 4K (3rd generation) simulator at 1080p with tvOS 26.5. The new test sent the app to the background and brought it back, then verified that sample updates resumed after a simulated network delay without another button press. These checks used fixtures. Live BOM retrieval, real network changes and physical sleep/wake remain unverified on this build.
@@ -78,12 +84,13 @@ The owner confirmed the earlier manual-fetch Cairns build worked. On the schedul
 
 On the recovery build, the owner returned to the running app after leaving it idle on a physical Apple TV. It showed “Updating” automatically, then “Will retry automatically”. The displayed BOM data appeared newer. This confirms an automatic update attempt on return. The new station timestamp, which feed needed a retry and whether both feeds subsequently succeeded are unverified. The exact sleep state was also unverified.
 
-Repeat the remaining checks on the recovery build with no simulation arguments. Select Cairns and choose **Start BOM updates**.
+Repeat the remaining checks on the Queensland build with no simulation arguments. Select Cairns and choose **Start BOM updates**.
 
 1. Watch the station time across two ten-minute publication slots. Check that the dashboard can stay in ambient mode and that “Warnings unavailable” remains visible.
-2. Disconnect the Apple TV from Wi-Fi across an observation slot. Expect “Waiting for network” and a stale label beside the retained station reading when due. Reconnect and check that the missed update runs without restarting or toggling updates. If an actual download failed, expect “Will retry automatically” until the [retry is due](bom-access.md#cairns-personal-use-pilot).
-3. Leave updates enabled overnight. Wake the Apple TV and return to Cairns. Check the local date, forecast, station time, warnings banner and Siri Remote focus. Confirm that the latest due data refreshes without restarting. Record whether the app resumed or tvOS relaunched it. A new session requires opting in again.
-4. Pause updates, sleep and wake the TV. Confirm that the dashboard stays paused.
+2. Disconnect the Apple TV from Wi-Fi across an observation slot. Expect “Waiting for network” and a stale label beside the retained station reading when due. Reconnect and check that the missed update runs without restarting or toggling updates. If an actual download failed, expect “Will retry automatically” until the [retry is due](bom-access.md#queensland-personal-use-pilot).
+3. Leave updates enabled overnight. Wake the Apple TV and return to Cairns. Check the local date, forecast, station time, warnings banner and Siri Remote focus. Confirm that the latest due data refreshes without restarting. Record whether the app resumed or tvOS relaunched it. Both should resume automatically. A fresh launch may show a wait while the ten-minute minimum elapses.
+4. Select a discovered Queensland town. Relaunch and confirm the same town and automatic startup. Pause updates, then sleep, wake and relaunch. Confirm that the dashboard stays paused.
+5. Compare the town, station name and observation time for Brisbane, Cairns, Richmond and at least one forecast-only location. Switch to Richmond NSW and confirm the sample label. Return to Queensland and check the saved update preference.
 
 Record device model, tvOS version, build, date, tester and observed results. Use controlled samples to exercise warning states. Reconcile national coverage before the national pilot.
 

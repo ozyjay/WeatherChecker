@@ -7,6 +7,7 @@ final class WeatherCheckerUITests: XCTestCase {
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+        app.launchEnvironment["WEATHER_TEST_SUITE"] = "WeatherChecker.Tests." + UUID().uuidString
     }
 
     private func expectFocus(_ element: XCUIElement, timeout: TimeInterval = 6) {
@@ -182,6 +183,49 @@ final class WeatherCheckerUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Bureau of Meteorology"].exists)
         XCTAssertFalse(app.staticTexts["Forecast unavailable"].exists)
         XCTAssertEqual(app.staticTexts["warnings"].label, "Warnings unavailable")
+    }
+
+    func testQueenslandDiscoveryAndAutomaticStartup() {
+        app.launchArguments = ["-simulateReconnect"]
+        app.launch()
+        expectFocus(app.buttons["location"])
+        XCTAssertEqual(app.staticTexts["town"].label, "Brisbane, QLD")
+        remote.press(.right)
+        expectFocus(app.buttons["ambient"])
+        remote.press(.right)
+        expectFocus(app.buttons["fetch-bom"])
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Sample data · Waiting for network"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["City Gardens station"].waitForExistence(timeout: 9))
+        remote.press(.left)
+        expectFocus(app.buttons["ambient"])
+        remote.press(.left)
+        expectFocus(app.buttons["location"])
+        remote.press(.select)
+        let discovered = app.buttons["QLD_PT999"]
+        XCTAssertTrue(discovered.waitForExistence(timeout: 5))
+        if !discovered.hasFocus { remote.press(.down) }
+        expectFocus(discovered)
+        remote.press(.select)
+        expectFocus(app.buttons["location"])
+        XCTAssertEqual(app.staticTexts["town"].label, "Abbot Bay, QLD")
+        XCTAssertTrue(app.staticTexts["Abbot Bay Airport station"].exists)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Abbot Bay Airport station"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["town"].label, "Abbot Bay, QLD")
+        XCTAssertEqual(app.buttons["fetch-bom"].label, "Pause BOM updates")
+        remote.press(.right)
+        expectFocus(app.buttons["ambient"])
+        remote.press(.right)
+        expectFocus(app.buttons["fetch-bom"])
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Sample data · Paused"].waitForExistence(timeout: 4))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Sample data · Paused"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["town"].label, "Abbot Bay, QLD")
+        XCTAssertEqual(app.buttons["fetch-bom"].label, "Start BOM updates")
     }
 
     func testCairnsPilot() {

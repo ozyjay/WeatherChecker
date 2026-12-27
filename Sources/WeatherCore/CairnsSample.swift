@@ -31,6 +31,18 @@ enum CairnsStation {
     }
 }
 
+enum CairnsForecast {
+    static func parseDays(_ data: Data, at now: Date) throws -> [Forecast] {
+        try QueenslandForecast.parse(data, at: now, sample: true)["SAMPLE_CAIRNS"]?.days ?? []
+    }
+
+    static func parse(_ data: Data, at now: Date) throws -> Forecast? {
+        try parseDays(data, at: now).first {
+            CairnsSample.town.calendar.isDate($0.validDay, inSameDayAs: now)
+        }
+    }
+}
+
 enum CairnsSample {
     static let town = Town(id: "qld-cairns", name: "Cairns", state: "QLD", zone: "Australia/Brisbane",
                            stationID: CairnsStation.id, areas: [])
